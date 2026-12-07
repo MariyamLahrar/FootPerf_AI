@@ -1,0 +1,38 @@
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+*.log
+npm-debug.log*
+
+# --- Donnees et modeles (volumineux / sensibles) ---
+data/raw/*
+data/synthetic/*
+data/processed/*
+!data/**/.gitkeep
+ml/models/*
+!ml/models/.gitkeep
+*.joblib
+
+# --- Rapports generes ---
+backend/storage/
+
+# --- Editeurs / OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+.DS_Store
