@@ -6,14 +6,47 @@ Délai : 21 jours (début le 07/12/2026).
 
 | Bloc | Contenu | Statut |
 |---|---|---|
-| A | Projet, venv Python 3.12, Git, backend FastAPI (config, erreurs, CORS, Swagger, /health) | Terminé — en attente de validation |
-| B | PostgreSQL (base + utilisateur dédiés), modèles, Alembic, authentification JWT, RBAC | À faire |
-| C | Frontend React, design system, page de connexion | À faire |
-| D | Intégration frontend-backend, espaces ADMIN / STAFF / PLAYER | À faire |
-| E | Tests, comptes de démonstration, test Ollama, corrections | À faire |
+| A | Projet, venv Python 3.12, Git, backend FastAPI (config, erreurs, CORS, Swagger, /health) | Terminé |
+| B | Modèle utilisateur, migrations Alembic, authentification JWT, RBAC et création CLI de comptes | Terminé — PostgreSQL provisionné, migration appliquée |
+| C | Frontend React, design system, page de connexion | Terminé |
+| D | Intégration frontend-backend, espaces ADMIN / STAFF / PLAYER | Terminé — validé sur PostgreSQL réel |
+| E | Tests, comptes de démonstration, test Ollama, corrections | Terminé sauf test Ollama (14 tests backend, 26 vérifications API, 24 vérifications UI) |
 
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
   squelette FastAPI en couches, configuration par `.env`, erreurs JSON uniformes, CORS restrictif,
   Swagger, `/api/health`, tests pytest, dépôt Git initialisé.
+- **07/12/2026 — Bloc B (code)** : modèle utilisateur et rôles, migration initiale Alembic,
+  connexion JWT et route `/api/auth/me`, contrôle d'accès réutilisable par rôle, création interactive
+  de comptes. La base PostgreSQL locale et l'application de la migration restent à valider sur cette
+  machine.
+- **07/12/2026 — Blocs B–E (suite)** : service PostgreSQL 18 détecté actif et port 5432 accessible.
+  `backend/.env` pointe vers `footperf_ai` / `footperf_app`, mais le mot de passe est encore un
+  placeholder et la connexion échoue. Ajout d'une commande interactive de provisionnement qui
+  saisit les mots de passe localement sans les afficher. Frontend React 19 / Vite 8 / Tailwind 4
+  développé, login JWT connecté, routes par rôle, navigation responsive, états vides et KPI ADMIN
+  issus de PostgreSQL. 11 tests backend passent; build frontend réussi. Le provisionnement,
+  l'application de migration, les comptes de démonstration et le test réel des services attendent
+  l'intervention locale pour les mots de passe PostgreSQL.
+- **07/12/2026 — Validation réelle** : rôle `footperf_app` et base `footperf_ai` provisionnés,
+  migration `0001_create_users` appliquée (tables `users`, `alembic_version`), trois comptes de
+  démonstration créés. Corrections : les e-mails de démonstration en `.local` étaient refusés à la
+  connexion (422, domaine à usage spécial) → passage à `footperf.example.com` et test de
+  non-régression ; CORS n’autorisait pas l’origine `127.0.0.1:5173` utilisée par Vite → ajoutée ;
+  messages d’état vide accentués. Ajouts : `GET /api/users` (ADMIN, filtre par rôle),
+  `created_at` dans `/auth/me`, KPI comptes actifs et derniers comptes créés sur le tableau ADMIN,
+  pages Utilisateurs / Staff / Joueurs (ADMIN) et Mon profil (tous rôles), lien profil dans le
+  menu, garde frontend des modules par rôle, composants `PageHeader`, `RoleBadge`, `StatusBadge`.
+  Résultats : 14 tests pytest, `scripts/smoke_api.py` 26/26, `scripts/smoke_ui.mjs` 24/24.
+
+## Reste à faire
+
+- Modèles et API métier : équipes, joueurs (profil sportif), matchs, entraînements, performances,
+  fatigue / bien-être, alertes, rapports, paramètres.
+- Affectation STAFF ↔ équipes et filtrage des données par périmètre.
+- Prédictions IA (scikit-learn) et recommandations.
+- Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
+- Notifications réelles (emplacement UI prêt).
+- Refresh token en cookie httpOnly (configuration prévue, non implémenté) ; gestion des comptes
+  depuis l’interface ADMIN (création, désactivation).
