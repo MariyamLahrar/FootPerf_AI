@@ -12,6 +12,7 @@ import {
   type LucideIcon,
   Settings,
   Shield,
+  ShieldCheck,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -21,46 +22,88 @@ export interface NavigationItem {
   label: string;
   path: string;
   icon: LucideIcon;
+  /** Module present dans le cahier des charges mais pas encore disponible. */
+  soon?: boolean;
 }
 
-export const navigationByRole: Record<UserRole, NavigationItem[]> = {
+export interface NavigationSection {
+  title: string;
+  items: NavigationItem[];
+}
+
+export const navigationByRole: Record<UserRole, NavigationSection[]> = {
   admin: [
-    { label: "Vue d’ensemble", path: "", icon: LayoutDashboard },
-    { label: "Utilisateurs", path: "utilisateurs", icon: Users },
-    { label: "Staff", path: "staff", icon: Shield },
-    { label: "Joueurs", path: "joueurs", icon: UsersRound },
-    { label: "Équipes", path: "equipes", icon: Activity },
-    { label: "Matchs", path: "matchs", icon: CalendarDays },
-    { label: "Entraînements", path: "entrainements", icon: Dumbbell },
-    { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
-    { label: "Prédictions IA", path: "predictions", icon: BrainCircuit },
-    { label: "Alertes", path: "alertes", icon: Bell },
-    { label: "Rapports", path: "rapports", icon: FileBarChart },
-    { label: "Paramètres", path: "parametres", icon: Settings },
+    { title: "PILOTAGE", items: [{ label: "Vue d’ensemble", path: "", icon: LayoutDashboard }] },
+    {
+      title: "EFFECTIF",
+      items: [
+        { label: "Équipes", path: "equipes", icon: Shield },
+        { label: "Joueurs", path: "joueurs", icon: UsersRound },
+        { label: "Staff", path: "staff", icon: ClipboardList },
+      ],
+    },
+    {
+      title: "ACTIVITÉ SPORTIVE",
+      items: [
+        { label: "Matchs", path: "matchs", icon: CalendarDays },
+        { label: "Entraînements", path: "entrainements", icon: Dumbbell },
+      ],
+    },
+    {
+      title: "ANALYSE",
+      items: [
+        { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
+        { label: "Disponibilité", path: "disponibilite", icon: HeartPulse },
+        { label: "Prédictions IA", path: "predictions", icon: BrainCircuit, soon: true },
+        { label: "Alertes", path: "alertes", icon: Bell, soon: true },
+      ],
+    },
+    {
+      title: "ADMINISTRATION",
+      items: [
+        { label: "Utilisateurs", path: "utilisateurs", icon: Users },
+        { label: "Rapports", path: "rapports", icon: FileBarChart },
+        { label: "Paramètres", path: "parametres", icon: Settings },
+      ],
+    },
   ],
   staff: [
-    { label: "Vue d’ensemble", path: "", icon: LayoutDashboard },
-    { label: "Équipes affectées", path: "equipes", icon: Activity },
-    { label: "Joueurs", path: "joueurs", icon: UsersRound },
-    { label: "Matchs", path: "matchs", icon: CalendarDays },
-    { label: "Entraînements", path: "entrainements", icon: Dumbbell },
-    { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
-    { label: "Fatigue", path: "fatigue", icon: HeartPulse },
-    { label: "Prédictions", path: "predictions", icon: BrainCircuit },
-    { label: "Rapports", path: "rapports", icon: FileBarChart },
+    {
+      title: "MENU PRINCIPAL",
+      items: [
+        { label: "Vue d’ensemble", path: "", icon: LayoutDashboard },
+        { label: "Équipes affectées", path: "equipes", icon: Activity },
+        { label: "Joueurs", path: "joueurs", icon: UsersRound },
+        { label: "Matchs", path: "matchs", icon: CalendarDays },
+        { label: "Entraînements", path: "entrainements", icon: Dumbbell },
+        { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
+        { label: "Fatigue", path: "fatigue", icon: HeartPulse },
+        { label: "Prédictions", path: "predictions", icon: BrainCircuit },
+        { label: "Rapports", path: "rapports", icon: FileBarChart },
+      ],
+    },
   ],
   player: [
-    { label: "Mon espace", path: "", icon: LayoutDashboard },
-    { label: "Mon profil", path: "profil", icon: Users },
-    { label: "Statistiques", path: "statistiques", icon: ChartNoAxesCombined },
-    { label: "Performances", path: "performances", icon: Activity },
-    { label: "Entraînements", path: "entrainements", icon: Dumbbell },
-    { label: "Bien-être", path: "bien-etre", icon: HeartPulse },
-    { label: "Récupération", path: "recuperation", icon: ClipboardList },
-    { label: "Recommandations", path: "recommandations", icon: BrainCircuit },
+    {
+      title: "MENU PRINCIPAL",
+      items: [
+        { label: "Mon espace", path: "", icon: LayoutDashboard },
+        { label: "Mon profil", path: "profil", icon: Users },
+        { label: "Statistiques", path: "statistiques", icon: ChartNoAxesCombined },
+        { label: "Performances", path: "performances", icon: Activity },
+        { label: "Entraînements", path: "entrainements", icon: Dumbbell },
+        { label: "Bien-être", path: "bien-etre", icon: HeartPulse },
+        { label: "Récupération", path: "recuperation", icon: ShieldCheck },
+        { label: "Recommandations", path: "recommandations", icon: BrainCircuit },
+      ],
+    },
   ],
 };
 
+export function navigationItems(role: UserRole): NavigationItem[] {
+  return navigationByRole[role].flatMap((section) => section.items);
+}
+
 export function isModuleAllowed(role: UserRole, module: string): boolean {
-  return navigationByRole[role].some((item) => item.path === module);
+  return navigationItems(role).some((item) => item.path === module);
 }

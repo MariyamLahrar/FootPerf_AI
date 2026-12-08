@@ -26,18 +26,57 @@ check("CORS preflight 127.0.0.1:5173", s==200 and h.get("access-control-allow-or
 check("me sans jeton -> 401", req("GET","/auth/me")[0]==401)
 check("jeton invalide -> 401", req("GET","/auth/me",token="x.y.z")[0]==401)
 check("mauvais mot de passe -> 401", req("POST","/auth/login",{"email":creds["ADMIN_EMAIL"],"password":"WrongPassword-1"})[0]==401)
-paths={"admin":["/dashboard/admin","/users","/users?role=player"],"staff":["/dashboard/staff"],"player":["/dashboard/player"]}
-allp={"/dashboard/admin","/dashboard/staff","/dashboard/player","/users","/users?role=player"}
+ADMIN_ONLY=["/dashboard/admin","/users","/users?role=player","/teams","/teams/filters","/staff","/staff/capabilities",
+            "/players","/matches","/trainings","/performance/players","/availability/summary","/availability/absences",
+            "/reports/players.csv","/reports/teams.csv","/reports/match-stats.csv"]
+paths={"admin":ADMIN_ONLY,"staff":["/dashboard/staff"],"player":["/dashboard/player"]}
+allp=set(ADMIN_ONLY)|{"/dashboard/staff","/dashboard/player"}
+tokens={}
 for role in ("admin","staff","player"):
     s,_,b=req("POST","/auth/login",{"email":creds[f"{role.upper()}_EMAIL"],"password":creds[f"{role.upper()}_PASSWORD"]})
     check(f"{role}: login JWT PostgreSQL", s==200)
-    t=json.loads(b)["access_token"]
+    t=tokens[role]=json.loads(b)["access_token"]
     s,_,b=req("GET","/auth/me",token=t); me=json.loads(b)
     check(f"{role}: /auth/me role={me.get('role')}", s==200 and me["role"]==role)
-    for p in allp:
+    for p in sorted(allp):
         s=req("GET",p,token=t)[0]
         exp=200 if p in paths[role] else 403
         check(f"{role}: GET {p} -> {s} (attendu {exp})", s==exp)
-    if role=="admin":
-        d=json.loads(req("GET","/dashboard/admin",token=t)[2]); print("   KPI admin:", d["kpis"])
-ok=sum(c for _,c in results); print(f"\n{ok}/{len(results)} verifications reussies")
+
+t=tokens["admin"]
+J=lambda r: json.loads(r[2])
+d=J(req("GET","/dashboard/admin",token=t)); print("   KPI admin:", d["kpis"])
+check("dashboard: 5 graphiques", set(d["charts"])=={"positions","teams","results","availability","training_load"})
+teams=J(req("GET","/teams",token=t))
+check("equipes de demonstration presentes", sum(x["is_demo"] for x in teams)>=2)
+demo=next(x for x in teams if x["is_demo"])
+detail=J(req("GET",f"/teams/{demo['id']}",token=t))
+check("fiche equipe (effectif, staff, matchs)", len(detail["players"])>0 and len(detail["matches"])>0)
+s,h,b=req("GET",f"/reports/teams/{demo['id']}.pdf",token=t)
+check("rapport PDF equipe", s==200 and b[:5]==b"%PDF-")
+players=J(req("GET","/players?page_size=200",token=t))
+check("joueurs pagines", players["total"]>=25)
+pd=J(req("GET",f"/players/{players['items'][0]['id']}",token=t))
+check("fiche joueur", "season_totals" in pd and "absences" in pd)
+abs_=J(req("GET","/availability/absences",token=t))
+med=[a for a in abs_ if a["type"]=="medical"]
+check("confidentialite medicale (notes masquees)", all(a["note"] is None and a["confidential"] for a in med))
+check("absence medicale interdite a l admin",
+      req("POST","/availability/absences",{"player_id":players["items"][0]["id"],"type":"medical","start_date":"2026-01-01"},token=t)[0]==403)
+
+# Scenario CRUD idempotent : equipe de test reutilisee puis archivee.
+NAME="Equipe test smoke"
+existing=[x for x in J(req("GET","/teams?status=archived",token=t))+teams if x["name"]==NAME]
+if existing:
+    tid=existing[0]["id"]; req("PATCH",f"/teams/{tid}",{"status":"active"},token=t)
+else:
+    s,_,b=req("POST","/teams",{"name":NAME,"category":"Seniors","season":"2026-2027","description":"Donnee de test"},token=t)
+    check("creation equipe", s==201); tid=json.loads(b)["id"]
+stamp=f"Verification {int(time.time())}"
+check("modification equipe", req("PATCH",f"/teams/{tid}",{"description":stamp},token=t)[0]==200)
+check("persistance PostgreSQL", J(req("GET",f"/teams/{tid}",token=t))["team"]["description"]==stamp)
+check("archivage equipe", J(req("PATCH",f"/teams/{tid}",{"status":"archived"},token=t))["status"]=="archived")
+check("validation saison invalide -> 422", req("POST","/teams",{"name":"X","category":"U19","season":"2026-2030"},token=t)[0]==422)
+ok=sum(c for _,c in results); print()
+print(f"{ok}/{len(results)} verifications reussies")
+raise SystemExit(0 if ok==len(results) else 1)

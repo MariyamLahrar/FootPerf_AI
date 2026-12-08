@@ -126,18 +126,12 @@ def test_each_role_can_only_open_its_own_dashboard(auth_client):
             assert response.status_code == 403
             assert response.json()["error"]["code"] == "forbidden"
 
+        summary = auth_client.get(allowed_path, headers=headers).json()
         if role == "admin":
-            summary = auth_client.get(allowed_path, headers=headers).json()
-            assert summary["kpis"] == {
-                "total_users": 3,
-                "admins": 1,
-                "staff": 1,
-                "players": 1,
-                "active_users": 3,
-            }
-            assert len(summary["recent_users"]) == 3
+            assert summary["kpis"]["active_accounts"] == 3
+            assert summary["kpis"]["players"] == 0
+            assert summary["recent_activity"] == []
         else:
-            summary = auth_client.get(allowed_path, headers=headers).json()
             assert summary["kpis"] == {}
             assert summary["empty_message"]
 
@@ -155,11 +149,11 @@ def test_admin_lists_users_with_role_filter(auth_client):
     headers = _headers(auth_client, "admin")
     all_users = auth_client.get("/api/users", headers=headers)
     assert all_users.status_code == 200
-    assert len(all_users.json()) == 3
-    assert all("hashed_password" not in user for user in all_users.json())
+    assert all_users.json()["total"] == 3
+    assert all("hashed_password" not in user for user in all_users.json()["items"])
 
     players = auth_client.get("/api/users", params={"role": "player"}, headers=headers)
-    assert [user["email"] for user in players.json()] == ["player@example.com"]
+    assert [user["email"] for user in players.json()["items"]] == ["player@example.com"]
 
 
 def test_staff_and_player_cannot_list_users(auth_client):

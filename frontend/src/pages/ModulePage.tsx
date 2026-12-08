@@ -24,8 +24,11 @@ const moduleLabels: Record<string, string> = {
   recommandations: "Recommandations",
 };
 
+/** Modules volontairement hors perimetre de cette version (IA, alertes intelligentes). */
+const UNAVAILABLE = new Set(["predictions", "alertes", "recommandations"]);
+
 const roleContext: Record<UserRole, string> = {
-  admin: "Ce module sera disponible dans votre console d’administration.",
+  admin: "Ce module n’est pas disponible dans cette version de FootPerf AI.",
   staff: "Ce module sera disponible dans votre espace métier selon vos permissions.",
   player: "Ce module sera disponible dans votre espace personnel.",
 };
@@ -50,10 +53,14 @@ export function ModulePage() {
       </div>
       <section className="panel-card module-empty-panel">
         <EmptyState
-          title="Aucune donnée disponible pour le moment"
-          description="Ce module est prêt à être connecté aux données réelles. Aucun indicateur fictif n’est affiché."
+          title={UNAVAILABLE.has(section) ? "Non disponible dans cette version" : "Module en préparation"}
+          description={
+            UNAVAILABLE.has(section)
+              ? "Les modèles d’intelligence artificielle et les alertes intelligentes seront développés dans une étape ultérieure. Aucun résultat fictif n’est affiché."
+              : "Cet espace sera développé dans une prochaine étape du projet. Aucun indicateur fictif n’est affiché."
+          }
         />
-        <span className="module-status"><span /> MODULE EN PRÉPARATION</span>
+        <span className="module-status"><span /> {UNAVAILABLE.has(section) ? "NON DISPONIBLE" : "MODULE EN PRÉPARATION"}</span>
       </section>
     </div>
   );

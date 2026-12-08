@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { AppShell } from "./components/AppShell";
@@ -8,18 +8,32 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import type { UserRole } from "./types";
 
-const DashboardPage = lazy(() =>
-  import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })),
-);
-const ModulePage = lazy(() =>
-  import("./pages/ModulePage").then((module) => ({ default: module.ModulePage })),
-);
-const ProfilePage = lazy(() =>
-  import("./pages/ProfilePage").then((module) => ({ default: module.ProfilePage })),
-);
-const UsersPage = lazy(() =>
-  import("./pages/UsersPage").then((module) => ({ default: module.UsersPage })),
-);
+/** Charge paresseusement un export nomme. */
+function page<M extends Record<string, unknown>>(loader: () => Promise<M>, name: keyof M) {
+  return lazy(() => loader().then((module) => ({ default: module[name] as ComponentType })));
+}
+
+const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
+const ModulePage = page(() => import("./pages/ModulePage"), "ModulePage");
+const ProfilePage = page(() => import("./pages/ProfilePage"), "ProfilePage");
+
+const adminRoutes: [string, ReturnType<typeof page>][] = [
+  ["utilisateurs", page(() => import("./pages/admin/UsersPage"), "UsersPage")],
+  ["equipes", page(() => import("./pages/admin/TeamsPage"), "TeamsPage")],
+  ["equipes/:id", page(() => import("./pages/admin/TeamDetailPage"), "TeamDetailPage")],
+  ["staff", page(() => import("./pages/admin/StaffPage"), "StaffPage")],
+  ["joueurs", page(() => import("./pages/admin/PlayersPage"), "PlayersPage")],
+  ["joueurs/:id", page(() => import("./pages/admin/PlayerDetailPage"), "PlayerDetailPage")],
+  ["matchs", page(() => import("./pages/admin/MatchesPage"), "MatchesPage")],
+  ["matchs/:id", page(() => import("./pages/admin/MatchDetailPage"), "MatchDetailPage")],
+  ["entrainements", page(() => import("./pages/admin/TrainingsPage"), "TrainingsPage")],
+  ["entrainements/:id", page(() => import("./pages/admin/TrainingDetailPage"), "TrainingDetailPage")],
+  ["performances", page(() => import("./pages/admin/PerformancePage"), "PerformancePage")],
+  ["disponibilite", page(() => import("./pages/admin/AvailabilityPage"), "AvailabilityPage")],
+  ["rapports", page(() => import("./pages/admin/ReportsPage"), "ReportsPage")],
+  ["parametres", page(() => import("./pages/admin/SettingsPage"), "SettingsPage")],
+];
+const AdminDashboard = page(() => import("./pages/admin/AdminDashboard"), "AdminDashboard");
 
 const roles: UserRole[] = ["admin", "staff", "player"];
 
@@ -46,41 +60,9 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route index element={<DashboardPage />} />
+            <Route index element={role === "admin" ? <AdminDashboard /> : <DashboardPage />} />
             <Route path="profil" element={<ProfilePage />} />
-            {role === "admin" && (
-              <>
-                <Route
-                  path="utilisateurs"
-                  element={
-                    <UsersPage
-                      title="Utilisateurs"
-                      description="Tous les comptes ayant accès à la plateforme."
-                    />
-                  }
-                />
-                <Route
-                  path="staff"
-                  element={
-                    <UsersPage
-                      role="staff"
-                      title="Staff"
-                      description="Comptes des membres du staff technique."
-                    />
-                  }
-                />
-                <Route
-                  path="joueurs"
-                  element={
-                    <UsersPage
-                      role="player"
-                      title="Joueurs"
-                      description="Comptes des joueurs inscrits sur la plateforme."
-                    />
-                  }
-                />
-              </>
-            )}
+            {role === "admin" && adminRoutes.map(([path, Component]) => <Route key={path} path={path} element={<Component />} />)}
             <Route path=":module" element={<ModulePage />} />
           </Route>
         ))}

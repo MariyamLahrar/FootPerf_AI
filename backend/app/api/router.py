@@ -1,10 +1,20 @@
 """Routeur principal : chaque module ajoute son routeur ici."""
 from fastapi import APIRouter
 
-from app.api.routes import auth, dashboard, health, users
+from app.api.routes import (
+    analytics,
+    auth,
+    dashboard,
+    health,
+    matches,
+    players,
+    reports,
+    staff,
+    teams,
+    trainings,
+    users,
+)
 
 api_router = APIRouter()
-api_router.include_router(health.router)
-api_router.include_router(auth.router)
-api_router.include_router(dashboard.router)
-api_router.include_router(users.router)
+for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports):
+    api_router.include_router(module.router)

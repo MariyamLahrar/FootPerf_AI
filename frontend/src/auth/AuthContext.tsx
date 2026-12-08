@@ -8,7 +8,14 @@ import {
   type PropsWithChildren,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchCurrentUser, signInRequest, TOKEN_KEY } from "../lib/api";
+import {
+  fetchCurrentUser,
+  getAccessToken,
+  refreshAccessToken,
+  setAccessToken,
+  signInRequest,
+  signOutRequest,
+} from "../lib/api";
 import type { User } from "../types";
 
 interface AuthContextValue {
@@ -17,67 +24,81 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<User>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
+  reloadUser: () => Promise<unknown>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const CURRENT_USER_KEY = ["auth", "current-user"];
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [token, setToken] = useState<string | null>(() => sessionStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
+  // Sans jeton en memoire, on tente de restaurer la session via le cookie de refresh.
+  const [restoring, setRestoring] = useState(() => !getAccessToken());
   const queryClient = useQueryClient();
+
   const userQuery = useQuery({
-    queryKey: ["auth", "current-user"],
+    queryKey: CURRENT_USER_KEY,
     queryFn: fetchCurrentUser,
     enabled: Boolean(token),
     retry: false,
+    staleTime: 60_000,
   });
 
   useEffect(() => {
-    const handleUnauthorized = () => {
-      sessionStorage.removeItem(TOKEN_KEY);
+    if (!restoring) return;
+    refreshAccessToken()
+      .catch(() => null)
+      .finally(() => setRestoring(false));
+  }, [restoring]);
+
+  useEffect(() => {
+    const onToken = (event: Event) => setToken((event as CustomEvent<string | null>).detail);
+    const onUnauthorized = () => {
       setToken(null);
       queryClient.clear();
     };
-    window.addEventListener("footperf:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("footperf:unauthorized", handleUnauthorized);
+    window.addEventListener("footperf:token", onToken);
+    window.addEventListener("footperf:unauthorized", onUnauthorized);
+    return () => {
+      window.removeEventListener("footperf:token", onToken);
+      window.removeEventListener("footperf:unauthorized", onUnauthorized);
+    };
   }, [queryClient]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
       const response = await signInRequest(email, password);
-      sessionStorage.setItem(TOKEN_KEY, response.access_token);
-      setToken(response.access_token);
+      setAccessToken(response.access_token);
       try {
-        return await queryClient.fetchQuery({
-          queryKey: ["auth", "current-user"],
-          queryFn: fetchCurrentUser,
-          staleTime: 30_000,
-        });
+        return await queryClient.fetchQuery({ queryKey: CURRENT_USER_KEY, queryFn: fetchCurrentUser, staleTime: 0 });
       } catch (error) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken(null);
+        setAccessToken(null);
         throw error;
       }
     },
     [queryClient],
   );
 
-  const signOut = useCallback(() => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    setToken(null);
+  const signOut = useCallback(async () => {
+    await signOutRequest();
+    setAccessToken(null);
     queryClient.clear();
   }, [queryClient]);
+
+  const reloadUser = useCallback(() => queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY }), [queryClient]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       token,
-      user: userQuery.data,
-      isLoading: Boolean(token) && userQuery.isLoading,
+      user: token ? userQuery.data : undefined,
+      isLoading: restoring || (Boolean(token) && userQuery.isLoading),
       isAuthenticated: Boolean(token && userQuery.data),
       signIn,
       signOut,
+      reloadUser,
     }),
-    [token, userQuery.data, userQuery.isLoading, signIn, signOut],
+    [token, restoring, userQuery.data, userQuery.isLoading, signIn, signOut, reloadUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

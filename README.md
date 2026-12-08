@@ -29,6 +29,7 @@ cd C:\Users\hp\Desktop\FootPerf_AI\backend
 ..\.venv\Scripts\python.exe -m app.cli.provision_postgres
 ..\.venv\Scripts\python.exe -m alembic upgrade head
 ..\.venv\Scripts\python.exe -m app.cli.seed_demo_users
+..\.venv\Scripts\python.exe -m app.cli.seed_demo_data
 ```
 
 `provision_postgres` demande localement, sans les afficher, un nouveau mot de passe pour
@@ -37,8 +38,14 @@ cd C:\Users\hp\Desktop\FootPerf_AI\backend
 `seed_demo_users` crée les trois comptes de démonstration et écrit leurs mots de passe
 générés dans `backend/.env.demo` (fichier local ignoré par Git).
 
-État sur ce poste : rôle `footperf_app` et base `footperf_ai` créés, migration `0001_create_users`
-appliquée (tables `users` et `alembic_version`), comptes de démonstration créés.
+`seed_demo_data` insère le jeu de démonstration sportif **synthétique** (marqué `is_demo`,
+noms « FootPerf Démo… », adversaires « (fictif) ») : 2 équipes, 25 joueurs, 4 membres du staff,
+10 matchs (7 joués avec statistiques individuelles), 20 séances (14 réalisées avec présences
+et données physiques) et 5 absences. Le script est déterministe et idempotent ; il ne supprime
+jamais de compte. `--reset` supprime uniquement les données de démonstration puis les recrée.
+
+État sur ce poste : rôle `footperf_app` et base `footperf_ai` créés, migrations `0001_create_users`
+et `0002_admin_domain` appliquées (13 tables), comptes et données de démonstration créés.
 
 ### Comptes de démonstration
 
@@ -74,22 +81,33 @@ Le frontend lit l’URL de l’API dans `frontend/.env` (`VITE_API_URL=http://12
 - Connexion : `POST /api/auth/login` avec `{ "email": "...", "password": "..." }`
 - Identite courante : `GET /api/auth/me` avec un jeton Bearer
 - Tableaux ADMIN / STAFF / PLAYER : `/api/dashboard/admin`, `/api/dashboard/staff`, `/api/dashboard/player`
-- Liste des comptes (ADMIN uniquement) : `GET /api/users?role=staff|player|admin`
+- API ADMIN (toutes protégées par le rôle ADMIN côté serveur) : `/api/users`, `/api/teams`,
+  `/api/staff`, `/api/players` (+ `/import`), `/api/matches` (+ `/stats`, `/archive`),
+  `/api/trainings` (+ `/attendance`, `/archive`), `/api/performance/players`,
+  `/api/availability/summary|absences`, `/api/reports/*.csv`, `/api/reports/teams/{id}.pdf`
 
-### Espaces frontend
+### Espace ADMIN (complet)
 
-| Rôle | URL | Pages avec données réelles | Pages en état vide (modules à venir) |
-|---|---|---|---|
-| ADMIN | `/admin` | Vue d’ensemble (KPI, graphique, derniers comptes), Utilisateurs, Staff, Joueurs, Mon profil | Équipes, Matchs, Entraînements, Performances, Prédictions IA, Alertes, Rapports, Paramètres |
-| STAFF | `/staff` | Mon profil | Vue d’ensemble, Équipes affectées, Joueurs, Matchs, Entraînements, Performances, Fatigue, Prédictions, Rapports |
-| PLAYER | `/player` | Mon profil | Mon espace, Statistiques, Performances, Entraînements, Bien-être, Récupération, Recommandations |
+| Module | URL | Fonctionnalités |
+|---|---|---|
+| Vue d’ensemble | `/admin` | 8 KPI PostgreSQL, 5 graphiques ECharts (postes, équipes, résultats, disponibilité, charge sRPE hebdomadaire), prochains matchs / séances, activité récente, filtres équipe / saison / période, accès rapides |
+| Utilisateurs | `/admin/utilisateurs` | CRUD, rôles, activation / désactivation (dernier admin protégé), réinitialisation sécurisée (mot de passe temporaire, changement obligatoire), recherche, filtres, pagination |
+| Équipes | `/admin/equipes` | CRUD, logo, archivage, affectation joueurs / staff, fiche (effectif, staff, matchs, séances, bilan), rapport PDF |
+| Staff | `/admin/staff` | 4 profils, CRUD, multi-équipes, responsabilités, liaison compte STAFF, archivage, permissions métier préparées (`/api/staff/capabilities`) |
+| Joueurs | `/admin/joueurs` | Profil sportif distinct du compte, photo, CRUD, archivage, liaison compte PLAYER, import CSV, vue tableau / cartes, fiche détaillée |
+| Matchs | `/admin/matchs` | CRUD, score et résultat, archivage, composition, statistiques individuelles (dont xG / xA) et indicateurs dérivés calculés |
+| Entraînements | `/admin/entrainements` | CRUD, annulation, archivage, vue liste / calendrier, présences, données physiques, RPE et charge sRPE |
+| Performances | `/admin/performances` | Statistiques agrégées, filtres équipe / poste / saison / période, classement et comparaison radar (2 à 4 joueurs) |
+| Disponibilité | `/admin/disponibilite` | Taux, motifs, état de l’effectif, absences non médicales ; motifs médicaux confidentiels |
+| Rapports | `/admin/rapports` | CSV joueurs, équipes, statistiques de matchs ; PDF par équipe |
+| Paramètres | `/admin/parametres` | Profil, changement de mot de passe, déconnexion de tous les appareils |
 
-Après connexion, chaque compte est redirigé vers son espace ; toute URL d’un autre espace
-ou d’un module non autorisé redirige vers l’espace du rôle.
+Prédictions IA et Alertes sont marquées « Bientôt » et affichent « Non disponible dans cette
+version » : aucun résultat d’IA ni prédiction fictive n’est présenté.
 
-L'inscription publique est désactivée. Les routes de tableau de bord refusent tout rôle
-autre que celui attendu. Les sections sportives encore non implémentées affichent un état
-vide ; les premiers KPI ADMIN sont calculés depuis les comptes PostgreSQL existants.
+Les espaces STAFF (`/staff`) et PLAYER (`/player`) ne sont pas encore développés : ils affichent
+le profil du compte et des pages d’attente. Toute URL d’un autre espace ou d’un module non
+autorisé redirige vers l’espace du rôle. L’inscription publique est désactivée.
 
 ## Tests
 
@@ -98,13 +116,21 @@ cd C:\Users\hp\Desktop\FootPerf_AI\backend
 ..\.venv\Scripts\python.exe -m pytest
 ```
 
+36 tests : authentification, sessions et refresh tokens, utilisateurs, puis CRUD et règles
+métier de tous les modules ADMIN sur un schéma PostgreSQL isolé (`pytest_footperf`, vidé à
+chaque test — la base de l’application n’est pas modifiée).
+
 Frontend : depuis `frontend/`, `npm run build`.
 
 Tests de bout en bout (API et frontend lancés, comptes de démonstration créés), depuis la racine :
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\smoke_api.py   # API réelle : JWT, PostgreSQL, 403 par rôle
-node scripts\smoke_ui.mjs                          # Interface via Edge headless : 3 comptes
+.\.venv\Scripts\python.exe scripts\smoke_api.py   # 78 vérifications : JWT, 403 par rôle, modules ADMIN, PDF, confidentialité
+node scripts\smoke_ui.mjs                          # 49 vérifications : 3 comptes, 11 modules ADMIN, fiches, persistance
+```
+
+`smoke_api.py` réutilise une équipe « Equipe test smoke » (créée au premier passage puis
+archivée) pour vérifier création, modification, persistance et archivage.
 ```
 
 ## Sécurité
@@ -112,5 +138,11 @@ node scripts\smoke_ui.mjs                          # Interface via Edge headless
 - Aucun secret dans le dépôt : tout passe par `backend/.env` (ignoré par Git).
 - Les identifiants générés sont conservés dans `backend/.env.demo` (ignoré par Git) ; ne pas
   les utiliser en production.
-- Le jeton d'accès frontend est conservé dans `sessionStorage` et supprimé à la déconnexion.
+- Jeton d’accès JWT court (15 min) en `sessionStorage` ; refresh token opaque en cookie
+  `httpOnly` (`SameSite=Lax`, chemin `/api/auth`), haché en base, renouvelé à chaque usage ;
+  la réutilisation d’un jeton révoqué ferme toutes les sessions.
+- Mots de passe : 10 caractères minimum avec lettres et chiffres, hachés ; les comptes créés
+  ou réinitialisés reçoivent un mot de passe temporaire à changer à la première connexion.
+- Contrôle du rôle ADMIN sur chaque route serveur ; l’administrateur ne voit pas le détail
+  des indisponibilités médicales et ne peut pas en déclarer.
 - Les données synthétiques sont identifiées comme telles.

@@ -12,6 +12,21 @@ Délai : 21 jours (début le 07/12/2026).
 | D | Intégration frontend-backend, espaces ADMIN / STAFF / PLAYER | Terminé — validé sur PostgreSQL réel |
 | E | Tests, comptes de démonstration, test Ollama, corrections | Terminé sauf test Ollama (14 tests backend, 26 vérifications API, 24 vérifications UI) |
 
+## Étape 2 — Espace ADMIN (jour 2)
+
+| Module | Backend | Frontend | Tests | Statut |
+|---|---|---|---|---|
+| Utilisateurs et sessions (refresh token) | Terminé | Terminé | pytest + smoke | Terminé |
+| Équipes | Terminé | Terminé | pytest + smoke | Terminé |
+| Staff (4 profils, permissions préparées) | Terminé | Terminé | pytest + smoke | Terminé |
+| Joueurs (profil sportif, CSV) | Terminé | Terminé | pytest + smoke | Terminé |
+| Matchs et statistiques | Terminé | Terminé | pytest + smoke | Terminé |
+| Entraînements et données physiques | Terminé | Terminé | pytest + smoke | Terminé |
+| Performances et disponibilité | Terminé | Terminé | pytest + smoke | Terminé |
+| Rapports (CSV, PDF) et paramètres | Terminé | Terminé | pytest + smoke | Terminé |
+| Seed de démonstration | Terminé | — | vérifié sur PostgreSQL | Terminé |
+| Tableau de bord dynamique | Terminé | Terminé | smoke | Terminé |
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -40,13 +55,23 @@ Délai : 21 jours (début le 07/12/2026).
   menu, garde frontend des modules par rôle, composants `PageHeader`, `RoleBadge`, `StatusBadge`.
   Résultats : 14 tests pytest, `scripts/smoke_api.py` 26/26, `scripts/smoke_ui.mjs` 24/24.
 
+- **08/12/2026 — Espace ADMIN** : migration `0002_admin_domain` (11 tables : équipes, staff,
+  affectations, joueurs, absences, matchs, statistiques, séances, présences, refresh tokens,
+  journal d’activité). Sessions sécurisées par refresh token en cookie httpOnly avec rotation,
+  mot de passe temporaire et changement obligatoire. API et pages React pour les 11 modules
+  ADMIN, seed synthétique idempotent, sidebar compacte par catégories, composants UI partagés
+  (modales, confirmations, toasts, formulaires, onglets, avatars, graphiques). Confidentialité
+  médicale appliquée côté serveur. Résultats : 36 tests pytest, `smoke_api.py` 78/78,
+  `smoke_ui.mjs` 49/49, build frontend réussi.
+
 ## Reste à faire
 
-- Modèles et API métier : équipes, joueurs (profil sportif), matchs, entraînements, performances,
-  fatigue / bien-être, alertes, rapports, paramètres.
-- Affectation STAFF ↔ équipes et filtrage des données par périmètre.
-- Prédictions IA (scikit-learn) et recommandations.
+- Espace STAFF : interfaces métier filtrées par équipes affectées (permissions backend déjà
+  préparées dans `app/permissions/scopes.py`), saisie médicale par le staff médical.
+- Espace PLAYER : statistiques personnelles, bien-être, récupération.
+- Prédictions IA (scikit-learn), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications réelles (emplacement UI prêt).
-- Refresh token en cookie httpOnly (configuration prévue, non implémenté) ; gestion des comptes
-  depuis l’interface ADMIN (création, désactivation).
+- Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
+  envoyé en JSON (pas de dépendance multipart) ; PDF généré par un module interne simple (polices
+  standard, pas d’images).

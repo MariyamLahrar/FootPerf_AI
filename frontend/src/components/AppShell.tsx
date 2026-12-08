@@ -9,13 +9,14 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
   Shield,
   Sparkles,
   X,
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { navigationByRole } from "../lib/navigation";
+import { navigationByRole, navigationItems } from "../lib/navigation";
 import { displayName, initials, roleLabels as accountRoleLabels } from "../lib/format";
 import type { UserRole } from "../types";
 
@@ -37,10 +38,11 @@ export function AppShell() {
   if (!user) return null;
 
   const home = `/${user.role}`;
-  const items = navigationByRole[user.role];
-  const activeItem = items.find(
-    (item) => location.pathname === (item.path ? `${home}/${item.path}` : home),
-  );
+  const sections = navigationByRole[user.role];
+  // Element actif : correspondance exacte, sinon prefixe (pages de detail, ex. /admin/joueurs/:id).
+  const activeItem =
+    navigationItems(user.role).find((item) => location.pathname === (item.path ? `${home}/${item.path}` : home)) ??
+    navigationItems(user.role).find((item) => item.path && location.pathname.startsWith(`${home}/${item.path}/`));
   const pageTitle =
     activeItem?.label ??
     (location.pathname === `${home}/profil` ? "Mon profil" : "Espace de travail");
@@ -85,23 +87,28 @@ export function AppShell() {
         </div>
 
         <nav className="side-nav" aria-label="Navigation principale">
-          <span className="nav-section-label">MENU PRINCIPAL</span>
-          {items.map(({ label, path, icon: Icon }) => {
-            const to = path ? `${home}/${path}` : home;
-            return (
-              <NavLink
-                key={to}
-                to={to}
-                end={!path}
-                title={collapsed ? label : undefined}
-                className={({ isActive }) => `nav-link${isActive ? " nav-link-active" : ""}`}
-                onClick={() => setMobileOpen(false)}
-              >
-                <Icon size={18} strokeWidth={1.9} />
-                <span>{label}</span>
-              </NavLink>
-            );
-          })}
+          {sections.map((section) => (
+            <div className="nav-section" key={section.title}>
+              <span className="nav-section-label">{section.title}</span>
+              {section.items.map(({ label, path, icon: Icon, soon }) => {
+                const to = path ? `${home}/${path}` : home;
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={!path}
+                    title={collapsed ? label : undefined}
+                    className={({ isActive }) => `nav-link${isActive ? " nav-link-active" : ""}${soon ? " nav-link-soon" : ""}`}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Icon size={17} strokeWidth={1.9} />
+                    <span>{label}</span>
+                    {soon && <em className="nav-soon">Bientôt</em>}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -158,8 +165,8 @@ export function AppShell() {
               {notificationsOpen && (
                 <div className="popover notification-popover">
                   <div className="popover-heading">Notifications</div>
-                  <p>Aucune notification pour le moment.</p>
-                  <small>Les alertes de performance apparaîtront ici.</small>
+                  <p>Aucune notification.</p>
+                  <small>Le module d’alertes n’est pas encore disponible dans cette version.</small>
                 </div>
               )}
             </div>
@@ -173,7 +180,7 @@ export function AppShell() {
                   setNotificationsOpen(false);
                 }}
               >
-                <span className="avatar">{initials(user.email)}</span>
+                <span className="avatar">{initials(displayName(user))}</span>
                 <span className="profile-trigger-copy">
                   <strong>{displayName(user)}</strong>
                   <small>{roleLabels[user.role]}</small>
@@ -183,7 +190,7 @@ export function AppShell() {
               {profileOpen && (
                 <div className="popover profile-popover">
                   <div className="profile-popover-user">
-                    <span className="avatar avatar-large">{initials(user.email)}</span>
+                    <span className="avatar avatar-large">{initials(displayName(user))}</span>
                     <div>
                       <strong>{displayName(user)}</strong>
                       <small>{user.email}</small>
@@ -198,11 +205,17 @@ export function AppShell() {
                     <CircleUserRound size={16} />
                     Mon profil
                   </Link>
+                  {user.role === "admin" && (
+                    <Link className="profile-menu-link" to={`${home}/parametres`} onClick={() => setProfileOpen(false)}>
+                      <Settings size={16} />
+                      Paramètres du compte
+                    </Link>
+                  )}
                   <button
                     className="signout-button"
                     onClick={() => {
                       setProfileOpen(false);
-                      signOut();
+                      void signOut();
                     }}
                   >
                     <LogOut size={16} />
