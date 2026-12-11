@@ -49,17 +49,25 @@ Il complète aussi l’espace PLAYER sans rien supprimer : second compte joueur
 liaison des comptes joueurs à « Nabil Amrani » et « Rayan Benjelloun », 30 jours de
 questionnaires de bien-être (hors jour courant), fréquences cardiaques et programmes de séance,
 RPE déclarés, 4 objectifs par joueur relié et notifications. Relancer le script n’ajoute que ce
-qui manque.
+qui manque. Pour l’espace STAFF, il ajoute de la même façon trois comptes reliés aux membres du
+staff de démonstration (préparateur physique, analyste, staff médical ; mots de passe sous
+`STAFF_PHYSICAL_*`, `STAFF_ANALYST_*`, `STAFF_MEDICAL_*` dans `backend/.env.demo`), des dossiers
+de blessure fictifs pour les absences médicales de démonstration, des compositions 4-3-3 et des
+exercices structurés (uniquement là où ces champs sont vides).
 
 État sur ce poste : rôle `footperf_app` et base `footperf_ai` créés, migrations `0001_create_users`,
-`0002_admin_domain` et `0003_player_space` appliquées (17 tables), comptes et données de démonstration créés.
+`0002_admin_domain`, `0003_player_space` et `0004_staff_space` appliquées (20 tables), comptes et
+données de démonstration créés.
 
 ### Comptes de démonstration
 
 | Rôle | E-mail | Mot de passe |
 |---|---|---|
 | ADMIN | `admin@footperf.example.com` | voir `ADMIN_PASSWORD` dans `backend/.env.demo` |
-| STAFF | `staff@footperf.example.com` | voir `STAFF_PASSWORD` dans `backend/.env.demo` |
+| STAFF — entraîneur | `staff@footperf.example.com` | voir `STAFF_PASSWORD` dans `backend/.env.demo` |
+| STAFF — préparateur physique | `prepa@footperf.example.com` | voir `STAFF_PHYSICAL_PASSWORD` dans `backend/.env.demo` |
+| STAFF — analyste de performance | `analyste@footperf.example.com` | voir `STAFF_ANALYST_PASSWORD` dans `backend/.env.demo` |
+| STAFF — staff médical | `medical@footperf.example.com` | voir `STAFF_MEDICAL_PASSWORD` dans `backend/.env.demo` |
 | PLAYER | `player@footperf.example.com` | voir `PLAYER_PASSWORD` dans `backend/.env.demo` |
 | PLAYER (2) | `player2@footperf.example.com` | voir `PLAYER2_PASSWORD` dans `backend/.env.demo` |
 
@@ -93,6 +101,8 @@ Le frontend lit l’URL de l’API dans `frontend/.env` (`VITE_API_URL=http://12
   `/api/staff`, `/api/players` (+ `/import`), `/api/matches` (+ `/stats`, `/archive`),
   `/api/trainings` (+ `/attendance`, `/archive`), `/api/performance/players`,
   `/api/availability/summary|absences`, `/api/reports/*.csv`, `/api/reports/teams/{id}.pdf`
+- API STAFF : `/api/staff-space/...` (47 routes, rôle STAFF + profil + équipes affectées vérifiés
+  côté serveur à chaque requête ; voir [`docs/staff-permissions.md`](docs/staff-permissions.md))
 
 ### Espace ADMIN (complet)
 
@@ -142,9 +152,43 @@ bas) ; sRPE = RPE × minutes ; charge aiguë = somme sur 7 jours, chronique = so
 ACWR à partir de 3 séances chargées (> 1,5 charge élevée). L’IPG (percentiles et pondérations
 par poste) n’est pas calculé : il est réservé au bloc IA, comme le chatbot et les modèles ML.
 
-L’espace STAFF (`/staff`) n’est pas encore développé : il affiche le profil du compte et des
-pages d’attente. Toute URL d’un autre espace ou d’un module non
-autorisé redirige vers l’espace du rôle. L’inscription publique est désactivée.
+### Espace STAFF (complet)
+
+Un seul espace `/staff` pour les quatre profils (entraîneur, préparateur physique, analyste de
+performance, staff médical). `GET /api/staff-space/me` renvoie le profil, les équipes affectées
+**actives** et les modules autorisés : la barre latérale (catégories ESPACE DE TRAVAIL, GESTION
+SPORTIVE, ANALYSE, SUIVI PHYSIQUE, SUIVI MÉDICAL, ACCOMPAGNEMENT, COMPTE) n’affiche que ces
+modules, et une URL non autorisée affiche une page verrouillée. Le serveur reste seul juge :
+chaque route vérifie la capacité requise et l’appartenance de la ressource à une équipe affectée
+(403 sinon, 404 si la ressource n’existe pas). Matrice complète :
+[`docs/staff-permissions.md`](docs/staff-permissions.md).
+
+| Module | URL | Fonctionnalités |
+|---|---|---|
+| Tableau de bord | `/staff` | Accueil personnalisé (nom, profil, équipes), filtres équipe / saison / période, KPI, prochain match et séance, disponibilité, résultats, activités ; selon le profil : indicateurs collectifs, charge, bien-être, alertes |
+| Mes équipes | `/staff/equipes` | Équipes affectées (effectif, staff, bilan) ; fiche avec onglets effectif, matchs, entraînements, calendrier, performances ; rapport PDF / CSV |
+| Calendrier | `/staff/calendrier` | Calendrier mensuel des matchs et séances, à venir / récents |
+| Joueurs | `/staff/joueurs` | Cartes ou tableau, avatars, recherche, filtres (équipe, poste, disponibilité), tri, pagination ; fiche 360° dont les onglets dépendent du profil (profil, statistiques, performances, entraînements et charge, bien-être, récupération, médical) |
+| Matchs | `/staff/matchs` | CRUD (entraîneur), filtres, score ; terrain interactif (7 schémas, clic ou glisser-déposer, titulaires / remplaçants, joueurs indisponibles signalés) ; statistiques individuelles et temps de jeu contrôlés (buts ≤ score) |
+| Entraînements | `/staff/entrainements` | Planification, objectifs, exercices, annulation (jamais de suppression), présences ; données physiques et import GPS CSV (modèle pré-rempli, contrôle des colonnes et unités, prévisualisation, doublons, lignes invalides, confirmation) réservés au préparateur physique |
+| Disponibilité | `/staff/disponibilite` | Statuts partageables (disponible, en reprise, indisponible ; motif médical affiché « Raison médicale ») ; absences non médicales (entraîneur, staff médical) |
+| Statistiques | `/staff/statistiques` | Collectif et individuel, filtres saison / compétition / poste / période, tri, graphiques par match et par ligne |
+| Performances | `/staff/performances` | 7 dimensions par joueur, radar, période récente vs précédente, points forts, records ; pas d’IPG inventé |
+| Comparaisons | `/staff/comparaisons` | 2 à 4 joueurs (radar, tableau, histogramme) ; deux périodes pour un joueur ou le collectif |
+| Rapports | `/staff/rapports` | Joueur, équipe, match, entraînement, charge, disponibilité en PDF et CSV, mêmes permissions que l’API, export tracé |
+| Charge physique | `/staff/charge` | sRPE, charge aiguë / chronique, ACWR, monotonie, distance, vitesse, sprints, accélérations, FC, carte de chaleur 14 j |
+| Fatigue / Bien-être / Récupération | `/staff/fatigue`, `/staff/bien-etre`, `/staff/recuperation` | Questionnaires des joueurs en lecture seule, tendances 7 / 30 j, taux de réponse, questionnaires manquants ; commentaires réservés au préparateur et au médical ; état de récupération par règles transparentes (aucun diagnostic) |
+| Blessures / Suivi médical | `/staff/blessures`, `/staff/suivi-medical` | Staff médical uniquement : dossiers confidentiels, étapes de reprise, décisions de retour (auteur obligatoire), retours prévus, relances, journal des accès |
+| Alertes | `/staff/alertes` | Règles documentées (ACWR, z-score de bien-être, sommeil, fatigue, vitesse max, questionnaires, suivi médical), filtrées par profil |
+| Notifications | `/staff/notifications` + cloche | Matchs, séances, changements de disponibilité, questionnaires, relances, alertes ; sans doublon ; lu / tout lu |
+| Coach Assistant | `/staff/assistant` + bouton flottant | Périmètre préparé par profil (`app/chatbot/staff_context.py`), aucune réponse simulée |
+| Profil / Paramètres | `/staff/profil`, `/staff/parametres` | Profil, équipes et permissions en lecture seule ; mot de passe, sessions |
+
+Les modifications faites par le staff (matchs, compositions, statistiques, séances, présences,
+absences, statut de disponibilité) sont immédiatement visibles dans les espaces ADMIN et PLAYER :
+les trois espaces lisent les mêmes tables.
+
+Toute URL d’un autre espace redirige vers l’espace du rôle. L’inscription publique est désactivée.
 
 ## Sauvegardes et sécurité des données
 
@@ -177,14 +221,16 @@ dans `backend/.env.test.demo`).
 .\scripts\test-env\run-tests.ps1             # terminal 3 : pytest + smoke API + smoke UI + contrôle de la base principale
 ```
 
-- `pytest` (depuis `backend/`) — 67 tests : authentification, sessions, utilisateurs, modules
-  ADMIN, espace PLAYER, et 15 tests des protections de la base. Les tests d’intégration
+- `pytest` (depuis `backend/`) — 83 tests : authentification, sessions, utilisateurs, modules
+  ADMIN, espace PLAYER, espace STAFF (16 tests : matrice, isolation par équipe, confidentialité
+  médicale, import GPS, rapports…) et 15 tests des protections de la base. Les tests d’intégration
   tournent dans un schéma `pytest_footperf` de `footperf_ai_test`, vidé à chaque test.
-- `scripts\smoke_api.py` — 120 vérifications : JWT, 403 par rôle, modules ADMIN, PDF,
-  confidentialité, espace PLAYER, isolation de 2 joueurs ; refuse toute API qui ne répond pas
+- `scripts\smoke_api.py` — 214 vérifications : JWT, 403 par rôle, modules ADMIN, PDF,
+  confidentialité, espace PLAYER, isolation de 2 joueurs, matrice des 4 profils STAFF ; refuse toute API qui ne répond pas
   `environment=test`.
-- `node scripts\smoke_ui.mjs` — 94 vérifications : 4 comptes, 11 modules ADMIN, 13 modules
-  PLAYER, formulaires, persistance ; vérifie que toutes les requêtes du navigateur visent l’API
+- `node scripts\smoke_ui.mjs` — 224 vérifications : comptes ADMIN / PLAYER / 4 STAFF, modules
+  ADMIN, PLAYER et STAFF (menus par profil, pages verrouillées, fiches, composition sur le
+  terrain, import GPS, dossier médical), formulaires, persistance ; vérifie que toutes les requêtes du navigateur visent l’API
   de test.
 - Frontend : depuis `frontend/`, `npm run build`.
 

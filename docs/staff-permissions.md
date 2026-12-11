@@ -53,6 +53,17 @@ le code divergent.
 | Notifications et alertes (filtrées par profil) | ✓ | ✓ | ✓ | ✓ | — |
 | Modifier son profil professionnel, ses permissions, ses affectations | ✗ | ✗ | ✗ | ✗ | ✓ (ADMIN) |
 
+## Interface (frontend)
+
+- `GET /api/staff-space/me` renvoie `capabilities` et `modules` (table `MENU` de
+  `backend/app/services/staff_space.py`). La barre latérale (`frontend/src/lib/navigation.ts`)
+  n'affiche que les modules reçus ; une catégorie vide est masquée.
+- Chaque page STAFF est enveloppée dans `StaffGate` : un module non autorisé affiche une page
+  verrouillée sans appeler l'API correspondante. Les boutons d'action (créer, composer, saisir,
+  importer, exporter) dépendent des drapeaux `permissions` renvoyés par l'API.
+- Ce filtrage n'est qu'un confort d'affichage : le serveur refuse toute requête hors capacité
+  ou hors équipe affectée (403), même forgée à la main.
+
 ## Confidentialité médicale
 
 - Le dossier détaillé (type, zone, mécanisme, observations, étapes, décisions de retour) est

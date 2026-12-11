@@ -45,6 +45,26 @@ Délai : 21 jours (début le 07/12/2026).
 | Tableau de bord PLAYER | Terminé | Terminé | pytest + smoke | Terminé |
 | Coach Assistant (périmètre préparé, sans IA) | Préparé | Terminé | pytest + smoke | Bloc IA |
 
+## Étape 4 — Espace STAFF (jour 4)
+
+| Module | Backend | Frontend | Tests | Statut |
+|---|---|---|---|---|
+| Matrice de permissions centralisée (4 profils, équipes affectées) | Terminé | Terminé (menus filtrés, pages verrouillées) | pytest + smoke | Terminé |
+| Tableau de bord adapté au profil | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes équipes, calendrier | Terminé | Terminé | pytest + smoke | Terminé |
+| Joueurs (cartes / tableau) et fiche 360° | Terminé | Terminé | pytest + smoke | Terminé |
+| Matchs, composition sur terrain interactif, statistiques | Terminé | Terminé | pytest + smoke | Terminé |
+| Entraînements, exercices, présences, données physiques | Terminé | Terminé | pytest + smoke | Terminé |
+| Import GPS CSV (modèle, contrôle, prévisualisation, confirmation) | Terminé | Terminé | pytest + smoke | Terminé |
+| Statistiques, performances (7 dimensions), comparaisons | Terminé | Terminé | pytest + smoke | Terminé |
+| Charge, fatigue, bien-être, récupération | Terminé | Terminé | pytest + smoke | Terminé |
+| Disponibilité, absences non médicales | Terminé | Terminé | pytest + smoke | Terminé |
+| Blessures, suivi médical, journal d'accès | Terminé | Terminé | pytest + smoke | Terminé |
+| Alertes (règles), notifications (cloche, sans doublon) | Terminé | Terminé | pytest + smoke | Terminé |
+| Rapports PDF / CSV | Terminé | Terminé | pytest + smoke | Terminé |
+| Profil, paramètres | Terminé | Terminé | smoke | Terminé |
+| Coach Assistant (périmètre préparé, sans IA) | Préparé | Terminé | pytest + smoke | Bloc IA |
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -115,25 +135,32 @@ Délai : 21 jours (début le 07/12/2026).
   vers l’API 8001), build frontend réussi ; restauration de la sauvegarde vérifiée ; base
   principale identique avant / après (instantanés comparés).
 
-- **11/12/2026 — Espace STAFF (en cours, branche `feature/espace-staff`)** :
-  backend terminé et testé sur la base de test — matrice de permissions centralisée
-  (`permissions/scopes.py`, `docs/staff-permissions.md`), contexte STAFF résolu côté serveur
-  (`permissions/staff_context.py`), migration `0004_staff_space` (dossiers médicaux, suivi,
-  journal d'accès, schéma de composition, exercices) appliquée **uniquement** sur
-  `footperf_ai_test`, API `/api/staff-space` (47 routes), seed STAFF (3 comptes, dossiers
-  fictifs, compositions, exercices). 83 tests pytest. Reste : frontend STAFF, smoke tests,
-  migration de la base principale via `migrate.ps1 -Apply`.
+- **11/12/2026 — Espace STAFF (branche `feature/espace-staff`)** :
+  backend (`fab9df4`) — matrice de permissions centralisée (`permissions/scopes.py`,
+  `docs/staff-permissions.md`), contexte STAFF résolu côté serveur (`permissions/staff_context.py`),
+  migration `0004_staff_space` (dossiers médicaux, suivi, journal d'accès, schéma de composition,
+  exercices), API `/api/staff-space` (47 routes), seed STAFF additif. Frontend (`eee0bba`) —
+  barre latérale par catégories filtrée selon le profil, 25 pages (terrain interactif,
+  assistant d'import GPS, dossiers médicaux, charge, bien-être, comparaisons, rapports…),
+  cloche de notifications STAFF. Tests sur `footperf_ai_test` : pytest 83/83, smoke API 214/214,
+  smoke UI 224/224, `npm run build` OK, base principale inchangée pendant les tests.
+  Base principale : migration appliquée via `migrate.ps1 -Apply` (sauvegarde
+  `footperf_ai_20261211_204400.dump` vérifiée par restauration, tests, analyse non destructive,
+  intégrité OK, aucune perte), puis sauvegarde `footperf_ai_20261211_205504.dump` et seed
+  additif (3 comptes STAFF, 2 dossiers fictifs, 7 compositions, 20 listes d'exercices ; aucune
+  ligne perdue, équipe « st » et lignes de test PLAYER conservées).
 
 ## Reste à faire
 
-- Espace STAFF : interfaces métier filtrées par équipes affectées (permissions backend déjà
-  préparées dans `app/permissions/scopes.py`), saisie médicale par le staff médical.
+- Espace STAFF : seuils physiques individualisés validés par le préparateur (pour noter les
+  dimensions « Physique » et « Charge physiologique »), import GPS multi-séances, export PDF
+  avec graphiques avancés.
 - Espace PLAYER : IPG (percentiles et pondérations par poste), recommandations IA et
   chatbot — prévus dans le bloc IA ; validation de seuils physiques par le staff pour noter
   les dimensions « Physique » et « Charge physiologique ».
 - Prédictions IA (scikit-learn), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
-- Notifications ADMIN / STAFF (celles du joueur sont en place).
+- Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
   envoyé en JSON (pas de dépendance multipart) ; PDF généré par un module interne simple (polices
   standard, pas d’images).
