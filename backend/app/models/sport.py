@@ -14,6 +14,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
     String,
     Table,
     Text,
@@ -265,6 +266,7 @@ class Match(TimestampMixin, Base):
         enum_type(MatchStatus, "match_status"), nullable=False, default=MatchStatus.SCHEDULED
     )
     notes: Mapped[str | None] = mapped_column(Text)
+    formation: Mapped[str | None] = mapped_column(String(10))  # schema de composition, ex. "4-3-3"
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
@@ -287,6 +289,7 @@ class MatchPlayerStat(Base):
     )
     is_starter: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     position: Mapped[Position | None] = mapped_column(enum_type(Position, "match_position"))
+    lineup_slot: Mapped[int | None] = mapped_column(Integer)  # emplacement sur le terrain (0-10, titulaires)
     minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     goals: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     assists: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -324,6 +327,7 @@ class TrainingSession(TimestampMixin, Base):
     objective: Mapped[str | None] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     location: Mapped[str | None] = mapped_column(String(120))
+    exercises: Mapped[list | None] = mapped_column(JSON(none_as_null=True))  # [{name, duration_min, intensity, notes}]
     status: Mapped[TrainingStatus] = mapped_column(
         enum_type(TrainingStatus, "training_status"), nullable=False, default=TrainingStatus.PLANNED
     )

@@ -115,6 +115,15 @@ Délai : 21 jours (début le 07/12/2026).
   vers l’API 8001), build frontend réussi ; restauration de la sauvegarde vérifiée ; base
   principale identique avant / après (instantanés comparés).
 
+- **11/12/2026 — Espace STAFF (en cours, branche `feature/espace-staff`)** :
+  backend terminé et testé sur la base de test — matrice de permissions centralisée
+  (`permissions/scopes.py`, `docs/staff-permissions.md`), contexte STAFF résolu côté serveur
+  (`permissions/staff_context.py`), migration `0004_staff_space` (dossiers médicaux, suivi,
+  journal d'accès, schéma de composition, exercices) appliquée **uniquement** sur
+  `footperf_ai_test`, API `/api/staff-space` (47 routes), seed STAFF (3 comptes, dossiers
+  fictifs, compositions, exercices). 83 tests pytest. Reste : frontend STAFF, smoke tests,
+  migration de la base principale via `migrate.ps1 -Apply`.
+
 ## Reste à faire
 
 - Espace STAFF : interfaces métier filtrées par équipes affectées (permissions backend déjà

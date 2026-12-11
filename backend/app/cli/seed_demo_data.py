@@ -46,6 +46,7 @@ from app.models.sport import (
     TrainingType,
 )
 from app.models.user import User, UserRole
+from app.cli.seed_staff_space import seed_staff_space
 from app.services.activity import record_activity
 
 SEED = 2026
@@ -356,10 +357,11 @@ def seed(reset: bool = False) -> str:
         if _demo_exists(db):
             if not reset:
                 counts = _seed_player_space(db, today)
+                staff_counts = seed_staff_space(db, today, CREDENTIALS_FILE)
                 db.commit()
                 return (
                     "Les donnees sportives de demonstration existent deja (non modifiees). "
-                    f"Complements espace joueur ajoutes : {counts}"
+                    f"Complements espace joueur ajoutes : {counts}. Complements espace staff : {staff_counts}"
                 )
             _reset(db)
 
@@ -494,9 +496,10 @@ def seed(reset: bool = False) -> str:
 
         db.flush()
         counts = _seed_player_space(db, today)
+        staff_counts = seed_staff_space(db, today, CREDENTIALS_FILE)
         record_activity(db, None, "seeded", "demo", None, "Données de démonstration générées (2 équipes, 25 joueurs)")
         db.commit()
-    return f"Donnees de demonstration creees : 2 equipes, 25 joueurs, 4 staff, 10 matchs, 20 entrainements. Espace joueur : {counts}"
+    return f"Donnees de demonstration creees : 2 equipes, 25 joueurs, 4 staff, 10 matchs, 20 entrainements. Espace joueur : {counts}. Espace staff : {staff_counts}"
 
 
 def main() -> int:

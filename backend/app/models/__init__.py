@@ -9,6 +9,7 @@ from app.models.sport import (
     TrainingAttendance,
     TrainingSession,
 )
+from app.models.medical import Injury, InjuryUpdate, MedicalAccessLog
 from app.models.player_space import (
     Notification,
     PlayerGoal,
@@ -19,6 +20,9 @@ from app.models.user import RefreshToken, User, UserRole
 
 __all__ = [
     "ActivityLog",
+    "Injury",
+    "InjuryUpdate",
+    "MedicalAccessLog",
     "Match",
     "Notification",
     "MatchPlayerStat",

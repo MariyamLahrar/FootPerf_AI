@@ -235,6 +235,7 @@ class MatchBase(BaseModel):
     goals_against: Annotated[int | None, Field(ge=0, le=30)] = None
     status: MatchStatus = MatchStatus.SCHEDULED
     notes: Annotated[CleanStr | None, Field(max_length=2000)] = None
+    formation: Annotated[str | None, Field(pattern=r"^[1-5](-[1-5]){2,4}$", max_length=10)] = None
 
 
 def _check_match_scores(status: MatchStatus, goals_for: int | None, goals_against: int | None) -> None:
@@ -263,6 +264,7 @@ class MatchUpdate(BaseModel):
     goals_against: Annotated[int | None, Field(ge=0, le=30)] = None
     status: MatchStatus | None = None
     notes: Annotated[CleanStr | None, Field(max_length=2000)] = None
+    formation: Annotated[str | None, Field(pattern=r"^[1-5](-[1-5]){2,4}$", max_length=10)] = None
 
 
 class MatchRead(MatchBase):
@@ -330,6 +332,13 @@ class MatchDetail(MatchRead):
 
 
 # =========================================================================== Trainings
+class Exercise(BaseModel):
+    name: Annotated[CleanStr, Field(min_length=2, max_length=120)]
+    duration_min: Annotated[int | None, Field(ge=1, le=180)] = None
+    intensity: Intensity | None = None
+    notes: Annotated[CleanStr | None, Field(max_length=300)] = None
+
+
 class TrainingBase(BaseModel):
     team_id: UUID
     starts_at: datetime
@@ -340,6 +349,7 @@ class TrainingBase(BaseModel):
     description: Annotated[CleanStr | None, Field(max_length=2000)] = None
     location: Annotated[CleanStr | None, Field(max_length=120)] = None
     status: TrainingStatus = TrainingStatus.PLANNED
+    exercises: list[Exercise] | None = Field(default=None, max_length=20)
 
 
 class TrainingCreate(TrainingBase):
@@ -356,6 +366,7 @@ class TrainingUpdate(BaseModel):
     description: Annotated[CleanStr | None, Field(max_length=2000)] = None
     location: Annotated[CleanStr | None, Field(max_length=120)] = None
     status: TrainingStatus | None = None
+    exercises: list[Exercise] | None = Field(default=None, max_length=20)
 
 
 class TrainingRead(TrainingBase):

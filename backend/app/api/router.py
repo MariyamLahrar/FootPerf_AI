@@ -11,11 +11,12 @@ from app.api.routes import (
     players,
     reports,
     staff,
+    staff_space,
     teams,
     trainings,
     users,
 )
 
 api_router = APIRouter()
-for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports, player):
+for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports, player, staff_space):
     api_router.include_router(module.router)

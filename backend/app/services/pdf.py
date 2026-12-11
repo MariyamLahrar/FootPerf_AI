@@ -127,6 +127,34 @@ class PdfDocument:
             self._y -= 16
         self._y -= 6
 
+    def bar_chart(self, title: str, labels: list[str], values: list[float | None], unit: str = "",
+                  color=(0.06, 0.73, 0.51), reference: float | None = None) -> None:
+        """Histogramme horizontal vectoriel ; une valeur absente est affichee « — » (pas de barre)."""
+        if not labels:
+            return
+        row_height = 14
+        height = 24 + row_height * len(labels)
+        self._ensure_space(height + 10)
+        self.text(MARGIN, self._y, title, 9.5, bold=True, color=(0.2, 0.25, 0.33))
+        self._y -= 16
+        label_width, value_width = 150, 60
+        area = PAGE_WIDTH - 2 * MARGIN - label_width - value_width
+        present = [v for v in values if v is not None]
+        top = max([*present, reference or 0, 1e-9])
+        for label, value in zip(labels, values, strict=True):
+            short = label if len(label) <= 30 else label[:29] + "…"
+            self.text(MARGIN, self._y, short, 8, color=(0.2, 0.25, 0.33))
+            self.rect(MARGIN + label_width, self._y - 3, area, 9, (0.95, 0.96, 0.98))
+            if value is not None and value > 0:
+                self.rect(MARGIN + label_width, self._y - 3, max(1.5, area * value / top), 9, color)
+            shown = "—" if value is None else (f"{value:g}" if isinstance(value, float) else str(value))
+            self.text(MARGIN + label_width + area + 6, self._y - 1, f"{shown}{unit if value is not None else ''}", 8, bold=True)
+            self._y -= row_height
+        if reference is not None:
+            x = MARGIN + label_width + area * reference / top
+            self.rect(x, self._y + 10, 0.8, row_height * len(labels), (0.94, 0.27, 0.27))
+        self._y -= 8
+
     # ------------------------------------------------------------------ export
     def render(self, footer: str) -> bytes:
         objects: list[bytes] = []
