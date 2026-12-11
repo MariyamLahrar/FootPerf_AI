@@ -1,6 +1,8 @@
 import {
   Activity,
+  BatteryCharging,
   Bell,
+  Bot,
   BrainCircuit,
   CalendarDays,
   ChartNoAxesCombined,
@@ -9,10 +11,12 @@ import {
   FileBarChart,
   HeartPulse,
   LayoutDashboard,
+  Lightbulb,
   type LucideIcon,
   Settings,
   Shield,
-  ShieldCheck,
+  Target,
+  UserRound,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -85,18 +89,38 @@ export const navigationByRole: Record<UserRole, NavigationSection[]> = {
   ],
   player: [
     {
-      title: "MENU PRINCIPAL",
+      title: "MON ESPACE",
       items: [
-        { label: "Mon espace", path: "", icon: LayoutDashboard },
-        { label: "Mon profil", path: "profil", icon: Users },
-        { label: "Statistiques", path: "statistiques", icon: ChartNoAxesCombined },
-        { label: "Performances", path: "performances", icon: Activity },
-        { label: "Entraînements", path: "entrainements", icon: Dumbbell },
-        { label: "Bien-être", path: "bien-etre", icon: HeartPulse },
-        { label: "Récupération", path: "recuperation", icon: ShieldCheck },
-        { label: "Recommandations", path: "recommandations", icon: BrainCircuit },
+        { label: "Tableau de bord", path: "", icon: LayoutDashboard },
+        { label: "Mon profil", path: "profil", icon: UserRound },
       ],
     },
+    {
+      title: "PERFORMANCES SPORTIVES",
+      items: [
+        { label: "Mes statistiques", path: "statistiques", icon: ChartNoAxesCombined },
+        { label: "Mes performances", path: "performances", icon: Activity },
+        { label: "Mes matchs", path: "matchs", icon: CalendarDays },
+        { label: "Mes entraînements", path: "entrainements", icon: Dumbbell },
+      ],
+    },
+    {
+      title: "SANTÉ ET BIEN-ÊTRE",
+      items: [
+        { label: "Mon bien-être", path: "bien-etre", icon: HeartPulse },
+        { label: "Ma récupération", path: "recuperation", icon: BatteryCharging },
+      ],
+    },
+    {
+      title: "ACCOMPAGNEMENT",
+      items: [
+        { label: "Mes objectifs", path: "objectifs", icon: Target },
+        { label: "Mes recommandations", path: "recommandations", icon: Lightbulb },
+        { label: "Mes notifications", path: "notifications", icon: Bell },
+        { label: "Coach Assistant", path: "assistant", icon: Bot },
+      ],
+    },
+    { title: "COMPTE", items: [{ label: "Paramètres", path: "parametres", icon: Settings }] },
   ],
 };
 

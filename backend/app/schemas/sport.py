@@ -377,12 +377,15 @@ class AttendanceInput(BaseModel):
     sprints: Annotated[int | None, Field(ge=0, le=150)] = None
     accelerations: Annotated[int | None, Field(ge=0, le=300)] = None
     rpe: Annotated[int | None, Field(ge=1, le=10)] = None
+    avg_heart_rate: Annotated[int | None, Field(ge=40, le=220)] = None
+    max_heart_rate: Annotated[int | None, Field(ge=60, le=230)] = None
 
     @model_validator(mode="after")
     def physical_only_when_present(self):
         if self.status in (AttendanceStatus.ABSENT, AttendanceStatus.EXCUSED):
             physical = (
-                self.minutes, self.distance_km, self.max_speed_kmh, self.sprints, self.accelerations, self.rpe
+                self.minutes, self.distance_km, self.max_speed_kmh, self.sprints, self.accelerations, self.rpe,
+                self.avg_heart_rate, self.max_heart_rate,
             )
             if any(value is not None for value in physical):
                 raise ValueError("Aucune donnee physique ne peut etre saisie pour un joueur absent")

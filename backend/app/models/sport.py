@@ -358,6 +358,8 @@ class TrainingAttendance(Base):
     sprints: Mapped[int | None] = mapped_column(Integer)
     accelerations: Mapped[int | None] = mapped_column(Integer)
     rpe: Mapped[int | None] = mapped_column(Integer)
+    avg_heart_rate: Mapped[int | None] = mapped_column(Integer)
+    max_heart_rate: Mapped[int | None] = mapped_column(Integer)
 
     session: Mapped[TrainingSession] = relationship(back_populates="attendance")
     player: Mapped[Player] = relationship()

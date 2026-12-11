@@ -27,6 +27,24 @@ Délai : 21 jours (début le 07/12/2026).
 | Seed de démonstration | Terminé | — | vérifié sur PostgreSQL | Terminé |
 | Tableau de bord dynamique | Terminé | Terminé | smoke | Terminé |
 
+## Étape 3 — Espace PLAYER (jour 3)
+
+| Module | Backend | Frontend | Tests | Statut |
+|---|---|---|---|---|
+| Liaison compte / profil joueur | Terminé | Terminé | pytest + smoke | Terminé |
+| Mon profil (champs personnels / officiels verrouillés) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes matchs (liste, calendrier, fiche) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes statistiques (filtres, comparaison) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes entraînements (GPS, FC, RPE, sRPE, ACWR) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mon bien-être (questionnaire quotidien) | Terminé | Terminé | pytest + smoke | Terminé |
+| Ma récupération | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes performances (7 dimensions) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes objectifs (extension, hors 12 modules du cahier des charges) | Terminé | Terminé | pytest + smoke | Terminé |
+| Mes recommandations (règles) | Terminé | Terminé | pytest + smoke | Terminé |
+| Notifications (cloche, historique) | Terminé | Terminé | pytest + smoke | Terminé |
+| Tableau de bord PLAYER | Terminé | Terminé | pytest + smoke | Terminé |
+| Coach Assistant (périmètre préparé, sans IA) | Préparé | Terminé | pytest + smoke | Bloc IA |
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -64,14 +82,35 @@ Délai : 21 jours (début le 07/12/2026).
   médicale appliquée côté serveur. Résultats : 36 tests pytest, `smoke_api.py` 78/78,
   `smoke_ui.mjs` 49/49, build frontend réussi.
 
+- **11/12/2026 — Espace PLAYER** : migration `0003_player_space` (questionnaires de bien-être,
+  RPE déclarés, objectifs, notifications ; fréquence cardiaque moyenne / max sur les présences).
+  API `/api/player/me/...` (identité issue du jeton), services de calcul documentés
+  (`wellness.py`, `training_load.py`, `player_space.py`, `notifications.py`,
+  `player_dashboard.py`), contexte du futur chatbot limité au joueur connecté. 13 pages React,
+  cloche de notifications réelle, navigation par sections, identité visuelle sportive, garde
+  d’erreur par page. Seed complété (2ᵉ compte joueur, 30 jours de bien-être, RPE, objectifs,
+  notifications) sans suppression. Résultats : 52 tests pytest, `smoke_api.py` 119/119,
+  `smoke_ui.mjs` 93/93 (ADMIN non régressé), build frontend réussi.
+  **Incident** : pendant la vérification de la migration, une commande enchaînée
+  `upgrade / downgrade / upgrade` a été lancée sur la base réelle ; l’échec masqué de la première
+  étape a fait redescendre la base de `0002` à `0001`, supprimant les tables du domaine ADMIN.
+  Aucune donnée réelle n’a été perdue (dernière modification d’un compte antérieure à
+  l’incident ; seules les données de démonstration, régénérées à l’identique par le seed
+  déterministe, le journal d’activité, les sessions et l’équipe archivée « Equipe test smoke »
+  recréée par `smoke_api.py` étaient concernés ; les dates de dernière connexion ont été remises
+  à zéro). Les comptes et mots de passe sont intacts. Règle adoptée : aucune rétrogradation de
+  migration sur la base réelle, uniquement sur un schéma de test.
+
 ## Reste à faire
 
 - Espace STAFF : interfaces métier filtrées par équipes affectées (permissions backend déjà
   préparées dans `app/permissions/scopes.py`), saisie médicale par le staff médical.
-- Espace PLAYER : statistiques personnelles, bien-être, récupération.
+- Espace PLAYER : IPG (percentiles et pondérations par poste), recommandations IA et
+  chatbot — prévus dans le bloc IA ; validation de seuils physiques par le staff pour noter
+  les dimensions « Physique » et « Charge physiologique ».
 - Prédictions IA (scikit-learn), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
-- Notifications réelles (emplacement UI prêt).
+- Notifications ADMIN / STAFF (celles du joueur sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
   envoyé en JSON (pas de dépendance multipart) ; PDF généré par un module interne simple (polices
   standard, pas d’images).

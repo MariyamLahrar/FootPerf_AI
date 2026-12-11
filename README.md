@@ -43,9 +43,15 @@ noms « FootPerf Démo… », adversaires « (fictif) ») : 2 équipes, 25 joueu
 10 matchs (7 joués avec statistiques individuelles), 20 séances (14 réalisées avec présences
 et données physiques) et 5 absences. Le script est déterministe et idempotent ; il ne supprime
 jamais de compte. `--reset` supprime uniquement les données de démonstration puis les recrée.
+Il complète aussi l’espace PLAYER sans rien supprimer : second compte joueur
+`player2@footperf.example.com` (mot de passe écrit dans `backend/.env.demo` sous `PLAYER2_*`),
+liaison des comptes joueurs à « Nabil Amrani » et « Rayan Benjelloun », 30 jours de
+questionnaires de bien-être (hors jour courant), fréquences cardiaques et programmes de séance,
+RPE déclarés, 4 objectifs par joueur relié et notifications. Relancer le script n’ajoute que ce
+qui manque.
 
-État sur ce poste : rôle `footperf_app` et base `footperf_ai` créés, migrations `0001_create_users`
-et `0002_admin_domain` appliquées (13 tables), comptes et données de démonstration créés.
+État sur ce poste : rôle `footperf_app` et base `footperf_ai` créés, migrations `0001_create_users`,
+`0002_admin_domain` et `0003_player_space` appliquées (17 tables), comptes et données de démonstration créés.
 
 ### Comptes de démonstration
 
@@ -54,6 +60,7 @@ et `0002_admin_domain` appliquées (13 tables), comptes et données de démonstr
 | ADMIN | `admin@footperf.example.com` | voir `ADMIN_PASSWORD` dans `backend/.env.demo` |
 | STAFF | `staff@footperf.example.com` | voir `STAFF_PASSWORD` dans `backend/.env.demo` |
 | PLAYER | `player@footperf.example.com` | voir `PLAYER_PASSWORD` dans `backend/.env.demo` |
+| PLAYER (2) | `player2@footperf.example.com` | voir `PLAYER2_PASSWORD` dans `backend/.env.demo` |
 
 Le domaine réservé `example.com` est utilisé car la validation e-mail refuse les domaines à
 usage spécial comme `.local`.
@@ -105,8 +112,37 @@ Le frontend lit l’URL de l’API dans `frontend/.env` (`VITE_API_URL=http://12
 Prédictions IA et Alertes sont marquées « Bientôt » et affichent « Non disponible dans cette
 version » : aucun résultat d’IA ni prédiction fictive n’est présenté.
 
-Les espaces STAFF (`/staff`) et PLAYER (`/player`) ne sont pas encore développés : ils affichent
-le profil du compte et des pages d’attente. Toute URL d’un autre espace ou d’un module non
+### Espace PLAYER (complet)
+
+Toutes les routes sont sous `/api/player/me/...` : l’identité du joueur est déduite du jeton,
+jamais d’un identifiant transmis par le client. Un joueur ne voit que ses données et les
+informations collectives de son équipe (aucune statistique individuelle d’un coéquipier) ; les
+ressources d’un autre joueur répondent 404. Les entrées refusent tout champ inattendu (422).
+
+| Module | URL | Fonctionnalités |
+|---|---|---|
+| Tableau de bord | `/player` | En-tête personnalisé (photo, nom, équipe, poste, numéro, disponibilité), KPI adaptés au poste, 5 graphiques (performances par match, minutes, charge hebdomadaire, fatigue / bien-être, radar des dimensions), prochain match et entraînement, derniers résultats, activité récente, rappel du questionnaire, notifications, recommandations |
+| Mon profil | `/player/profil` | Photo, date de naissance, nationalité et e-mail modifiables ; fiche sportive officielle (équipe, poste, numéro, mensurations, statut, disponibilité) verrouillée ; changement de mot de passe |
+| Mes statistiques | `/player/statistiques` | Totaux, xG / xA, indicateurs par 90 min, filtres saison / compétition / période, historique par match, forme récente (3 derniers matchs vs 3 précédents), indicateurs clés du poste ; lecture seule, valeurs absentes affichées « — » |
+| Mes performances | `/player/performances` | 7 dimensions (technique, tactique, physique, charge physiologique, bien-être, médical / disponibilité, discipline), radar, période récente vs précédente (30 / 45 / 90 j), points forts (≥ 75) et axes d’amélioration (< 50), records, tendances (> 10 %) |
+| Mes matchs | `/player/matchs` | À venir / joués, filtres compétition et période, vue liste ou calendrier, badges V / N / D, temps de jeu ; fiche match avec mes statistiques et données collectives de l’équipe |
+| Mes entraînements | `/player/entrainements` | À venir / historique, calendrier, programme, présence officielle, GPS (distance, vitesse, sprints, accélérations), fréquence cardiaque, saisie du RPE (7 jours après la séance, hors absence), sRPE, charge aiguë / chronique, ACWR, monotonie |
+| Mon bien-être | `/player/bien-etre` | Questionnaire quotidien (sommeil, qualité, fatigue, stress, humeur, douleurs, motivation, commentaire), une réponse par jour modifiable le jour même, calendrier de complétion, graphiques, historique, écart personnel (z-score) |
+| Ma récupération | `/player/recuperation` | Disponibilité officielle, dernière réponse, charge récente, tendances 7 j, graphiques 7 / 30 j, messages issus de règles documentées invitant à contacter le staff (pas de diagnostic) |
+| Mes objectifs | `/player/objectifs` | Création (catégorie, indicateur, cible, échéance), progression calculée automatiquement, modification, archivage ; aucune statistique officielle modifiée |
+| Mes recommandations | `/player/recommandations` | Règles simples et explicites (questionnaire, fatigue, douleurs, sommeil, RPE en attente, prochains événements, ACWR, objectifs), séparées des futures recommandations IA |
+| Mes notifications | `/player/notifications` | Prochain match, prochain entraînement, questionnaire à compléter, objectif atteint, nouvelles statistiques ; cloche avec compteur, marquer lu / tout lu, historique, sans doublon |
+| Coach Assistant | `/player/assistant` | Bouton flottant conservé ; périmètre limité aux données du joueur préparé (`app/chatbot/player_context.py`) ; aucune réponse simulée |
+| Paramètres | `/player/parametres` | Compte, mot de passe, déconnexion de tous les appareils |
+
+Règles de calcul (affichées dans l’interface) : score de bien-être = qualité du sommeil + humeur
++ (6 − fatigue) + (6 − stress) + (6 − douleurs), de 5 à 25 (≥ 20 bon, 15–19 à surveiller, < 15
+bas) ; sRPE = RPE × minutes ; charge aiguë = somme sur 7 jours, chronique = somme sur 28 jours / 4,
+ACWR à partir de 3 séances chargées (> 1,5 charge élevée). L’IPG (percentiles et pondérations
+par poste) n’est pas calculé : il est réservé au bloc IA, comme le chatbot et les modèles ML.
+
+L’espace STAFF (`/staff`) n’est pas encore développé : il affiche le profil du compte et des
+pages d’attente. Toute URL d’un autre espace ou d’un module non
 autorisé redirige vers l’espace du rôle. L’inscription publique est désactivée.
 
 ## Tests
@@ -116,8 +152,9 @@ cd C:\Users\hp\Desktop\FootPerf_AI\backend
 ..\.venv\Scripts\python.exe -m pytest
 ```
 
-36 tests : authentification, sessions et refresh tokens, utilisateurs, puis CRUD et règles
-métier de tous les modules ADMIN sur un schéma PostgreSQL isolé (`pytest_footperf`, vidé à
+52 tests : authentification, sessions et refresh tokens, utilisateurs, CRUD et règles
+métier de tous les modules ADMIN, puis espace PLAYER (règles de calcul, isolation entre joueurs,
+champs verrouillés, RPE, questionnaire, objectifs, notifications sans doublon) sur un schéma PostgreSQL isolé (`pytest_footperf`, vidé à
 chaque test — la base de l’application n’est pas modifiée).
 
 Frontend : depuis `frontend/`, `npm run build`.
@@ -125,12 +162,14 @@ Frontend : depuis `frontend/`, `npm run build`.
 Tests de bout en bout (API et frontend lancés, comptes de démonstration créés), depuis la racine :
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\smoke_api.py   # 78 vérifications : JWT, 403 par rôle, modules ADMIN, PDF, confidentialité
-node scripts\smoke_ui.mjs                          # 49 vérifications : 3 comptes, 11 modules ADMIN, fiches, persistance
+.\.venv\Scripts\python.exe scripts\smoke_api.py   # 119 vérifications : JWT, 403 par rôle, modules ADMIN, PDF, confidentialité, espace PLAYER, isolation de 2 joueurs
+node scripts\smoke_ui.mjs                          # 93 vérifications : 4 comptes, 11 modules ADMIN, 13 modules PLAYER, formulaires, persistance
 ```
 
 `smoke_api.py` réutilise une équipe « Equipe test smoke » (créée au premier passage puis
-archivée) pour vérifier création, modification, persistance et archivage.
+archivée) pour vérifier création, modification, persistance et archivage. `smoke_ui.mjs`
+enregistre le questionnaire du jour et un RPE du compte `player@`, et crée puis archive un
+objectif « Objectif test UI ».
 ```
 
 ## Sécurité

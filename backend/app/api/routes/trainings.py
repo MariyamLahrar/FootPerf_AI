@@ -54,6 +54,8 @@ def _detail(session: TrainingSession) -> TrainingDetail:
             sprints=row.sprints,
             accelerations=row.accelerations,
             rpe=row.rpe,
+            avg_heart_rate=row.avg_heart_rate,
+            max_heart_rate=row.max_heart_rate,
             player_name=f"{row.player.first_name} {row.player.last_name}",
             jersey_number=row.player.jersey_number,
             primary_position=row.player.primary_position,

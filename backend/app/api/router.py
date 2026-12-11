@@ -7,6 +7,7 @@ from app.api.routes import (
     dashboard,
     health,
     matches,
+    player,
     players,
     reports,
     staff,
@@ -16,5 +17,5 @@ from app.api.routes import (
 )
 
 api_router = APIRouter()
-for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports):
+for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports, player):
     api_router.include_router(module.router)

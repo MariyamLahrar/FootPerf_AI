@@ -9,19 +9,29 @@ from app.models.sport import (
     TrainingAttendance,
     TrainingSession,
 )
+from app.models.player_space import (
+    Notification,
+    PlayerGoal,
+    PlayerRpeReport,
+    WellnessEntry,
+)
 from app.models.user import RefreshToken, User, UserRole
 
 __all__ = [
     "ActivityLog",
     "Match",
+    "Notification",
     "MatchPlayerStat",
     "Player",
     "PlayerAbsence",
+    "PlayerGoal",
+    "PlayerRpeReport",
     "RefreshToken",
     "StaffMember",
     "Team",
     "TrainingAttendance",
     "TrainingSession",
     "User",
+    "WellnessEntry",
     "UserRole",
 ]

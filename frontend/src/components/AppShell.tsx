@@ -14,8 +14,10 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { PageErrorBoundary } from "./ErrorBoundary";
+import { PlayerNotificationBell } from "./player/NotificationBell";
 import { navigationByRole, navigationItems } from "../lib/navigation";
 import { displayName, initials, roleLabels as accountRoleLabels } from "../lib/format";
 import type { UserRole } from "../types";
@@ -29,6 +31,7 @@ const roleLabels: Record<UserRole, string> = {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -112,6 +115,12 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar-bottom">
+          {user.role === "player" && (
+            <button type="button" className="nav-link sidebar-logout" onClick={() => void signOut()}>
+              <LogOut size={17} strokeWidth={1.9} />
+              <span>Déconnexion</span>
+            </button>
+          )}
           <div className="sidebar-footnote">
             <span className="online-indicator" />
             <span>Plateforme opérationnelle</span>
@@ -150,26 +159,37 @@ export function AppShell() {
               <span className="online-indicator" />
               Environnement local
             </div>
-            <div className="popover-anchor">
-              <button
-                className={`icon-button notification-button${notificationsOpen ? " is-open" : ""}`}
-                aria-label="Notifications"
-                aria-expanded={notificationsOpen}
-                onClick={() => {
+            {user.role === "player" ? (
+              <PlayerNotificationBell
+                open={notificationsOpen}
+                onToggle={() => {
                   setNotificationsOpen((value) => !value);
                   setProfileOpen(false);
                 }}
-              >
-                <Bell size={19} />
-              </button>
-              {notificationsOpen && (
-                <div className="popover notification-popover">
-                  <div className="popover-heading">Notifications</div>
-                  <p>Aucune notification.</p>
-                  <small>Le module d’alertes n’est pas encore disponible dans cette version.</small>
-                </div>
-              )}
-            </div>
+                onClose={() => setNotificationsOpen(false)}
+              />
+            ) : (
+              <div className="popover-anchor">
+                <button
+                  className={`icon-button notification-button${notificationsOpen ? " is-open" : ""}`}
+                  aria-label="Notifications"
+                  aria-expanded={notificationsOpen}
+                  onClick={() => {
+                    setNotificationsOpen((value) => !value);
+                    setProfileOpen(false);
+                  }}
+                >
+                  <Bell size={19} />
+                </button>
+                {notificationsOpen && (
+                  <div className="popover notification-popover">
+                    <div className="popover-heading">Notifications</div>
+                    <p>Aucune notification.</p>
+                    <small>Le module d’alertes n’est pas encore disponible dans cette version.</small>
+                  </div>
+                )}
+              </div>
+            )}
             <span className="topbar-divider profile-divider" />
             <div className="popover-anchor">
               <button
@@ -205,7 +225,7 @@ export function AppShell() {
                     <CircleUserRound size={16} />
                     Mon profil
                   </Link>
-                  {user.role === "admin" && (
+                  {(user.role === "admin" || user.role === "player") && (
                     <Link className="profile-menu-link" to={`${home}/parametres`} onClick={() => setProfileOpen(false)}>
                       <Settings size={16} />
                       Paramètres du compte
@@ -228,7 +248,9 @@ export function AppShell() {
         </header>
 
         <main className="page-content">
-          <Outlet />
+          <PageErrorBoundary key={location.pathname}>
+            <Outlet />
+          </PageErrorBoundary>
         </main>
       </div>
 
@@ -241,8 +263,26 @@ export function AppShell() {
               <X size={17} />
             </button>
           </div>
-          <p>Votre assistant IA sera disponible lorsque le module de coaching sera activé.</p>
-          <div className="coach-coming-soon">Bientôt disponible</div>
+          {user.role === "player" ? (
+            <>
+              <p>Le Coach Assistant répondra à vos questions sur vos propres données (statistiques, charge, bien-être). Il sera intégré dans le bloc IA : aucune réponse n’est simulée pour le moment.</p>
+              <button
+                type="button"
+                className="btn btn-ghost coach-panel-link"
+                onClick={() => {
+                  setCoachOpen(false);
+                  navigate("/player/assistant");
+                }}
+              >
+                Voir le périmètre préparé
+              </button>
+            </>
+          ) : (
+            <>
+              <p>Votre assistant IA sera disponible lorsque le module de coaching sera activé.</p>
+              <div className="coach-coming-soon">Bientôt disponible</div>
+            </>
+          )}
         </div>
       )}
       <button

@@ -7,8 +7,12 @@ Usage (depuis backend/) :
 Contenu : 2 equipes, 25 joueurs, 4 membres du staff, 10 matchs, 20 entrainements, statistiques
 individuelles, donnees physiques et indisponibilites. Le generateur est deterministe (graine fixe) ;
 les dates sont calculees par rapport au jour d'execution pour toujours offrir des evenements
-passes et a venir. Aucun compte utilisateur n'est cree ni supprime : les comptes de demonstration
-existants staff@ / player@ sont simplement associes a un profil s'ils existent.
+passes et a venir. Aucun compte existant n'est supprime : staff@ / player@ sont associes a un profil.
+
+Espace PLAYER (complete a chaque execution, sans doublon) : un second compte joueur
+``player2@`` (mot de passe aleatoire ajoute a backend/.env.demo), questionnaires de bien-etre
+sur 30 jours pour les joueurs de demonstration, frequence cardiaque et programmes de seance,
+RPE declares, objectifs personnels et notifications des deux comptes joueurs.
 """
 import argparse
 import random
@@ -16,7 +20,10 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from sqlalchemy import delete, select
 
+from app.auth.security import generate_temporary_password, hash_password
+from app.core.config import BACKEND_DIR
 from app.core.database import SessionLocal
+from app.models.player_space import GoalCategory, GoalMetric, Notification, PlayerGoal, PlayerRpeReport, WellnessEntry
 from app.models.sport import (
     AbsenceType,
     AttendanceStatus,
@@ -37,7 +44,7 @@ from app.models.sport import (
     TrainingStatus,
     TrainingType,
 )
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.activity import record_activity
 
 SEED = 2026
@@ -79,11 +86,151 @@ OPPONENTS = ["AS Atlas (fictif)", "Olympique Rif (fictif)", "US Océan (fictif)"
 ATTACKING = {"ST": 5, "LW": 3, "RW": 3, "AM": 3, "CM": 1.5, "DM": 0.6, "LB": 0.5, "RB": 0.5, "CB": 0.5, "GK": 0.02}
 
 
+PLAYER_ACCOUNTS = {
+    "player@footperf.example.com": ("Nabil", "Amrani"),
+    "player2@footperf.example.com": ("Rayan", "Benjelloun"),
+}
+CREDENTIALS_FILE = BACKEND_DIR / ".env.demo"
+PROGRAMS = {
+    TrainingType.TACTICAL: "Échauffement dynamique (15 min)\nJeu de position 8 c. 8 + 3 (20 min)\nTransitions défense-attaque sur demi-terrain (25 min)\nRetour au calme et étirements (10 min)",
+    TrainingType.PHYSICAL: "Activation et gammes athlétiques (15 min)\nRépétitions de sprints 6 × 30 m (15 min)\nCircuit puissance-pliométrie (20 min)\nJeu réduit à haute intensité 4 c. 4 (15 min)",
+    TrainingType.TECHNICAL: "Rondos 5 c. 2 (15 min)\nCircuits de passes et contrôles orientés (20 min)\nFinition après combinaison (20 min)\nJeu libre à deux touches (15 min)",
+    TrainingType.MATCH_PREP: "Activation (10 min)\nCoups de pied arrêtés offensifs et défensifs (20 min)\nMise en place tactique 11 c. 11 (25 min)\nVitesse de réaction (10 min)",
+    TrainingType.RECOVERY: "Footing léger (15 min)\nMobilité et gainage (15 min)\nÉtirements guidés (15 min)",
+}
+
+
+def _ensure_player2_account(db) -> str | None:
+    """Cree le second compte joueur de demonstration s'il n'existe pas (mot de passe dans .env.demo)."""
+    email = "player2@footperf.example.com"
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        return None
+    password = generate_temporary_password() + "Fp7"
+    db.add(User(email=email, hashed_password=hash_password(password), role=UserRole.PLAYER,
+                first_name="Rayan", last_name="Benjelloun"))
+    db.flush()
+    lines = CREDENTIALS_FILE.read_text(encoding="utf-8").splitlines() if CREDENTIALS_FILE.exists() else [
+        "# Identifiants locaux de demonstration — ne pas versionner ni partager."
+    ]
+    lines = [line for line in lines if not line.startswith(("PLAYER2_EMAIL=", "PLAYER2_PASSWORD="))]
+    lines += [f"PLAYER2_EMAIL={email}", f"PLAYER2_PASSWORD={password}"]
+    CREDENTIALS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return email
+
+
+def _wellness_values(rng: random.Random, fatigue_bias: float) -> dict:
+    fatigue = max(1, min(5, round(rng.gauss(2.4 + fatigue_bias, 0.8))))
+    soreness = max(1, min(5, round(rng.gauss(2.0 + fatigue_bias * 0.8, 0.8))))
+    sleep_hours = round(max(5.0, min(10.0, rng.gauss(7.6 - fatigue_bias * 0.6, 0.7))) * 4) / 4
+    return {
+        "sleep_hours": sleep_hours,
+        "sleep_quality": max(1, min(5, round(rng.gauss(3.8 - fatigue_bias * 0.5, 0.7)))),
+        "fatigue": fatigue,
+        "stress": max(1, min(5, round(rng.gauss(2.2, 0.8)))),
+        "mood": max(1, min(5, round(rng.gauss(3.9 - fatigue_bias * 0.3, 0.7)))),
+        "soreness": soreness,
+        "motivation": max(1, min(5, round(rng.gauss(4.0, 0.7)))),
+    }
+
+
+def _seed_player_space(db, today: date) -> dict:
+    """Complements de l'espace PLAYER, idempotents (n'ajoute que ce qui manque)."""
+    counts = {"accounts": 0, "wellness": 0, "heart_rate": 0, "programs": 0, "rpe": 0, "goals": 0, "notifications": 0}
+    if _ensure_player2_account(db):
+        counts["accounts"] = 1
+    linked_ids = set(db.scalars(select(Player.user_id).where(Player.user_id.is_not(None)))) | set(
+        db.scalars(select(StaffMember.user_id).where(StaffMember.user_id.is_not(None)))
+    )
+    linked: list[tuple[User, Player]] = []
+    for email, (first, last) in PLAYER_ACCOUNTS.items():
+        user = db.scalar(select(User).where(User.email == email))
+        player = db.scalar(select(Player).where(Player.is_demo.is_(True), Player.first_name == first, Player.last_name == last))
+        if user is None or player is None:
+            continue
+        if player.user_id is None and user.id not in linked_ids:
+            player.user_id = user.id
+            linked_ids.add(user.id)
+        if player.user_id == user.id:
+            linked.append((user, player))
+            # Nom affiche dans l'en-tete : uniquement s'il n'a jamais ete renseigne.
+            if not user.first_name and not user.last_name:
+                user.first_name, user.last_name = player.first_name, player.last_name
+    db.flush()
+
+    sessions = list(db.scalars(select(TrainingSession).where(TrainingSession.is_demo.is_(True))))
+    for session in sessions:
+        if session.description == f"{DEMO_TAG} Séance générée automatiquement.":
+            session.description = f"{DEMO_TAG} Programme fictif :\n{PROGRAMS[session.type]}"
+            counts["programs"] += 1
+        for row in session.attendance:
+            if row.status in (AttendanceStatus.PRESENT, AttendanceStatus.LATE) and row.avg_heart_rate is None:
+                rng = random.Random(f"hr-{session.starts_at.date()}-{row.player_id}")
+                intensity = {Intensity.LOW: 0, Intensity.MEDIUM: 12, Intensity.HIGH: 24}[session.intensity]
+                row.avg_heart_rate = rng.randint(128, 140) + intensity
+                row.max_heart_rate = min(205, row.avg_heart_rate + rng.randint(25, 40))
+                counts["heart_rate"] += 1
+
+    # Bien-etre : 30 derniers jours (hors aujourd'hui, laisse au joueur), une fatigue plus elevee
+    # le lendemain des seances intenses pour des courbes coherentes.
+    intense_days = {s.starts_at.date() + timedelta(days=1) for s in sessions if s.intensity == Intensity.HIGH}
+    players = list(db.scalars(select(Player).where(Player.is_demo.is_(True), Player.status == "active")))
+    existing = set(db.execute(select(WellnessEntry.player_id, WellnessEntry.entry_date).where(
+        WellnessEntry.entry_date >= today - timedelta(days=30))).all())
+    for player in players:
+        for offset in range(30, 0, -1):
+            day = today - timedelta(days=offset)
+            if (player.id, day) in existing:
+                continue
+            rng = random.Random(f"wellness-{player.first_name}-{player.last_name}-{day.isoformat()}")
+            if rng.random() < 0.08:  # quelques jours sans reponse, comme en situation reelle
+                continue
+            bias = 1.1 if day in intense_days else 0.0
+            values = _wellness_values(rng, bias)
+            comment = rng.choice([None] * 8 + ["Bonne nuit, bien récupéré.", "Jambes lourdes après la séance.", "Un peu stressé par les examens."])
+            db.add(WellnessEntry(player_id=player.id, entry_date=day, comment=comment, is_demo=True, **values))
+            counts["wellness"] += 1
+
+    for user, player in linked:
+        reports = set(db.scalars(select(PlayerRpeReport.session_id).where(PlayerRpeReport.player_id == player.id)))
+        for session in sessions:
+            if session.team_id != player.team_id or session.id in reports or session.status != TrainingStatus.COMPLETED:
+                continue
+            if not today - timedelta(days=21) <= session.starts_at.date() < today - timedelta(days=1):
+                continue
+            row = next((a for a in session.attendance if a.player_id == player.id), None)
+            if row is None or row.status not in (AttendanceStatus.PRESENT, AttendanceStatus.LATE):
+                continue
+            rng = random.Random(f"rpe-{session.starts_at.date()}-{player.last_name}")
+            db.add(PlayerRpeReport(session_id=session.id, player_id=player.id, is_demo=True,
+                                   rpe=max(1, min(10, (row.rpe or 5) + rng.choice([-1, 0, 0, 1])))))
+            counts["rpe"] += 1
+        if db.scalar(select(PlayerGoal.id).where(PlayerGoal.player_id == player.id)) is None:
+            goals = [
+                ("Atteindre 85 % de passes réussies", GoalCategory.TECHNICAL, GoalMetric.PASS_ACCURACY, 85, 45, 45),
+                ("Participer à 90 % des entraînements", GoalCategory.ATTENDANCE, GoalMetric.TRAINING_ATTENDANCE, 90, 30, 30),
+                ("Dormir 8 h en moyenne", GoalCategory.WELLNESS, GoalMetric.SLEEP_HOURS, 8, 14, 16),
+                ("Compléter 15 questionnaires de bien-être", GoalCategory.WELLNESS, GoalMetric.WELLNESS_STREAK, 15, 29, 10),
+            ]
+            for title, category, metric, target, started, remaining in goals:
+                db.add(PlayerGoal(player_id=player.id, title=title, category=category, metric=metric, target_value=target,
+                                  start_date=today - timedelta(days=started), deadline=today + timedelta(days=remaining), is_demo=True))
+                counts["goals"] += 1
+    db.flush()
+
+    from app.services import notifications  # import local : evite un cycle au chargement
+
+    for user, player in linked:
+        counts["notifications"] += notifications.sync(db, user, player)
+    return counts
+
+
 def _demo_exists(db) -> bool:
     return db.scalar(select(Team.id).where(Team.is_demo.is_(True)).limit(1)) is not None
 
 
 def _reset(db) -> None:
+    demo_users = select(User.id).where(User.email.in_(list(PLAYER_ACCOUNTS)))
+    db.execute(delete(Notification).where(Notification.user_id.in_(demo_users)))
     db.execute(delete(PlayerAbsence).where(PlayerAbsence.is_demo.is_(True)))
     db.execute(delete(Match).where(Match.is_demo.is_(True)))
     db.execute(delete(TrainingSession).where(TrainingSession.is_demo.is_(True)))
@@ -202,7 +349,12 @@ def seed(reset: bool = False) -> str:
     with SessionLocal() as db:
         if _demo_exists(db):
             if not reset:
-                return "Les donnees de demonstration existent deja : rien n'a ete modifie (utilisez --reset pour les regenerer)."
+                counts = _seed_player_space(db, today)
+                db.commit()
+                return (
+                    "Les donnees sportives de demonstration existent deja (non modifiees). "
+                    f"Complements espace joueur ajoutes : {counts}"
+                )
             _reset(db)
 
         teams = [Team(season=SEASON, is_demo=True, **data) for data in TEAMS]
@@ -334,9 +486,11 @@ def seed(reset: bool = False) -> str:
             if offset < 0:
                 _attendance(rng, session, rosters[team_index], out_on(day))
 
+        db.flush()
+        counts = _seed_player_space(db, today)
         record_activity(db, None, "seeded", "demo", None, "Données de démonstration générées (2 équipes, 25 joueurs)")
         db.commit()
-    return "Donnees de demonstration creees : 2 equipes, 25 joueurs, 4 staff, 10 matchs, 20 entrainements."
+    return f"Donnees de demonstration creees : 2 equipes, 25 joueurs, 4 staff, 10 matchs, 20 entrainements. Espace joueur : {counts}"
 
 
 def main() -> int:

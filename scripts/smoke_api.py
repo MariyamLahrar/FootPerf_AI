@@ -77,6 +77,41 @@ check("modification equipe", req("PATCH",f"/teams/{tid}",{"description":stamp},t
 check("persistance PostgreSQL", J(req("GET",f"/teams/{tid}",token=t))["team"]["description"]==stamp)
 check("archivage equipe", J(req("PATCH",f"/teams/{tid}",{"status":"archived"},token=t))["status"]=="archived")
 check("validation saison invalide -> 422", req("POST","/teams",{"name":"X","category":"U19","season":"2026-2030"},token=t)[0]==422)
+
+# ---------------------------------------------------------------- espace PLAYER
+PLAYER_ROUTES=["/profile","/dashboard","/statistics","/matches","/trainings","/wellness","/recovery","/performance",
+               "/goals","/recommendations","/notifications","/assistant"]
+ptok={}
+for who in ("PLAYER","PLAYER2"):
+    s,_,b=req("POST","/auth/login",{"email":creds[f"{who}_EMAIL"],"password":creds[f"{who}_PASSWORD"]})
+    check(f"{who.lower()}: login", s==200); ptok[who]=json.loads(b)["access_token"]
+    for r in PLAYER_ROUTES:
+        check(f"{who.lower()}: GET /player/me{r}", req("GET","/player/me"+r,token=ptok[who])[0]==200)
+p1,p2=(J(req("GET","/player/me/profile",token=ptok[w])) for w in ("PLAYER","PLAYER2"))
+check("player: identite resolue par le jeton (2 profils distincts)", p1["id"]!=p2["id"])
+for role in ("admin","staff"):
+    check(f"{role}: /player/me refuse (403)", req("GET","/player/me/dashboard",token=tokens[role])[0]==403)
+for path in ("/players","/users","/teams","/matches","/dashboard/admin"):
+    check(f"player: route admin {path} refusee", req("GET",path,token=ptok["PLAYER"])[0]==403)
+check("player: champ officiel refuse (poste) -> 422", req("PATCH","/player/me/profile",{"primary_position":"ST"},token=ptok["PLAYER"])[0]==422)
+check("player: sans jeton -> 401", req("GET","/player/me/profile")[0]==401)
+m2=J(req("GET","/player/me/matches",token=ptok["PLAYER2"]))
+m1_ids={m["id"] for m in J(req("GET","/player/me/matches",token=ptok["PLAYER"]))["items"]}
+foreign=[m["id"] for m in m2["items"] if m["id"] not in m1_ids]
+if foreign: check("player: match d une autre equipe -> 404", req("GET",f"/player/me/matches/{foreign[0]}",token=ptok["PLAYER"])[0]==404)
+w=J(req("GET","/player/me/wellness",token=ptok["PLAYER"]))
+body={"sleep_hours":7.5,"sleep_quality":4,"fatigue":2,"stress":2,"mood":4,"soreness":2,"motivation":4,"comment":None}
+if w["today_entry"]: body={k:w["today_entry"][k] for k in body}
+s,_,b=req("PUT","/player/me/wellness/today",body,token=ptok["PLAYER"])
+check("player: questionnaire du jour enregistre (upsert)", s==200 and json.loads(b)["entry"]["entry_date"]==w["today"])
+check("player: echelle hors bornes -> 422", req("PUT","/player/me/wellness/today",{**body,"fatigue":9},token=ptok["PLAYER"])[0]==422)
+w2=J(req("GET","/player/me/wellness",token=ptok["PLAYER2"]))
+check("player2: ne voit pas les reponses du joueur 1", all(e["id"]!=json.loads(b)["entry"]["id"] for e in w2["entries"]))
+n=J(req("GET","/player/me/notifications",token=ptok["PLAYER"]))
+keys=[(x["kind"],x["title"],x["body"]) for x in n["items"]]
+check("player: notifications sans doublon", len(keys)==len(set(keys)))
+if n["items"]:
+    check("player2: notification du joueur 1 -> 404", req("POST",f"/player/me/notifications/{n['items'][0]['id']}/read",token=ptok["PLAYER2"])[0]==404)
 ok=sum(c for _,c in results); print()
 print(f"{ok}/{len(results)} verifications reussies")
 raise SystemExit(0 if ok==len(results) else 1)
