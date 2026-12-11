@@ -13,7 +13,6 @@ function page<M extends Record<string, unknown>>(loader: () => Promise<M>, name:
   return lazy(() => loader().then((module) => ({ default: module[name] as ComponentType })));
 }
 
-const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const ModulePage = page(() => import("./pages/ModulePage"), "ModulePage");
 const ProfilePage = page(() => import("./pages/ProfilePage"), "ProfilePage");
 
@@ -52,10 +51,49 @@ const playerRoutes: [string, ReturnType<typeof page>][] = [
 ];
 const PlayerDashboard = page(() => import("./pages/player/PlayerDashboard"), "PlayerDashboard");
 
+// Espace STAFF : chaque page verifie elle-meme le module autorise (StaffGate) ; le serveur controle chaque appel.
+const teamsPages = () => import("./pages/staff/StaffTeamsPages");
+const playersPages = () => import("./pages/staff/StaffPlayersPages");
+const matchesPages = () => import("./pages/staff/StaffMatchesPages");
+const trainingsPages = () => import("./pages/staff/StaffTrainingsPages");
+const analysisPages = () => import("./pages/staff/StaffAnalysisPages");
+const physicalPages = () => import("./pages/staff/StaffPhysicalPages");
+const medicalPages = () => import("./pages/staff/StaffMedicalPages");
+const supportPages = () => import("./pages/staff/StaffSupportPages");
+const staffRoutes: [string, ReturnType<typeof page>][] = [
+  ["equipes", page(teamsPages, "StaffTeamsPage")],
+  ["equipes/:id", page(teamsPages, "StaffTeamDetailPage")],
+  ["calendrier", page(teamsPages, "StaffCalendarPage")],
+  ["joueurs", page(playersPages, "StaffPlayersPage")],
+  ["joueurs/:id", page(playersPages, "StaffPlayerDetailPage")],
+  ["matchs", page(matchesPages, "StaffMatchesPage")],
+  ["matchs/:id", page(matchesPages, "StaffMatchDetailPage")],
+  ["entrainements", page(trainingsPages, "StaffTrainingsPage")],
+  ["entrainements/:id", page(trainingsPages, "StaffTrainingDetailPage")],
+  ["disponibilite", page(medicalPages, "StaffAvailabilityPage")],
+  ["statistiques", page(analysisPages, "StaffStatisticsPage")],
+  ["performances", page(analysisPages, "StaffPerformancePage")],
+  ["comparaisons", page(analysisPages, "StaffComparisonPage")],
+  ["rapports", page(analysisPages, "StaffReportsPage")],
+  ["charge", page(physicalPages, "StaffLoadPage")],
+  ["fatigue", page(physicalPages, "StaffFatiguePage")],
+  ["bien-etre", page(physicalPages, "StaffWellnessPage")],
+  ["recuperation", page(physicalPages, "StaffRecoveryPage")],
+  ["blessures", page(medicalPages, "StaffInjuriesPage")],
+  ["blessures/:id", page(medicalPages, "StaffInjuryDetailPage")],
+  ["suivi-medical", page(medicalPages, "StaffMedicalPage")],
+  ["alertes", page(supportPages, "StaffAlertsPage")],
+  ["notifications", page(supportPages, "StaffNotificationsPage")],
+  ["assistant", page(supportPages, "StaffAssistantPage")],
+  ["profil", page(supportPages, "StaffProfilePage")],
+  ["parametres", page(supportPages, "StaffSettingsPage")],
+];
+const StaffDashboard = page(() => import("./pages/staff/StaffDashboard"), "StaffDashboard");
+
 function dashboardFor(role: UserRole) {
   if (role === "admin") return <AdminDashboard />;
   if (role === "player") return <PlayerDashboard />;
-  return <DashboardPage />;
+  return <StaffDashboard />;
 }
 
 const roles: UserRole[] = ["admin", "staff", "player"];
@@ -84,8 +122,9 @@ export default function App() {
             }
           >
             <Route index element={dashboardFor(role)} />
-            {role !== "player" && <Route path="profil" element={<ProfilePage />} />}
+            {role === "admin" && <Route path="profil" element={<ProfilePage />} />}
             {role === "admin" && adminRoutes.map(([path, Component]) => <Route key={path} path={path} element={<Component />} />)}
+            {role === "staff" && staffRoutes.map(([path, Component]) => <Route key={path} path={path} element={<Component />} />)}
             {role === "player" && playerRoutes.map(([path, Component]) => <Route key={path} path={path} element={<Component />} />)}
             <Route path=":module" element={<ModulePage />} />
           </Route>

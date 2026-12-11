@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   Bell,
@@ -18,7 +19,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useAuth } from "../auth/AuthContext";
 import { PageErrorBoundary } from "./ErrorBoundary";
 import { PlayerNotificationBell } from "./player/NotificationBell";
-import { navigationByRole, navigationItems } from "../lib/navigation";
+import { StaffNotificationBell } from "./staff/StaffNotificationBell";
+import { staffApi } from "../lib/staffApi";
+import { filterSections, navigationByRole } from "../lib/navigation";
 import { displayName, initials, roleLabels as accountRoleLabels } from "../lib/format";
 import type { UserRole } from "../types";
 
@@ -37,15 +40,20 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
+  // Espace STAFF : menus filtres selon le profil (modules renvoyes par le serveur).
+  const staffContext = useQuery({ queryKey: ["staff", "me"], queryFn: staffApi.me, enabled: user?.role === "staff", staleTime: 60_000 });
 
   if (!user) return null;
 
   const home = `/${user.role}`;
-  const sections = navigationByRole[user.role];
+  const sections =
+    user.role === "staff" ? filterSections(navigationByRole.staff, staffContext.data?.modules ?? null) : navigationByRole[user.role];
+  const items = sections.flatMap((section) => section.items);
   // Element actif : correspondance exacte, sinon prefixe (pages de detail, ex. /admin/joueurs/:id).
   const activeItem =
-    navigationItems(user.role).find((item) => location.pathname === (item.path ? `${home}/${item.path}` : home)) ??
-    navigationItems(user.role).find((item) => item.path && location.pathname.startsWith(`${home}/${item.path}/`));
+    items.find((item) => location.pathname === (item.path ? `${home}/${item.path}` : home)) ??
+    items.find((item) => item.path && location.pathname.startsWith(`${home}/${item.path}/`));
+  const roleTitle = user.role === "staff" && staffContext.data ? staffContext.data.member.profile_label : roleLabels[user.role];
   const pageTitle =
     activeItem?.label ??
     (location.pathname === `${home}/profil` ? "Mon profil" : "Espace de travail");
@@ -77,14 +85,14 @@ export function AppShell() {
           </button>
         </div>
 
-        <div className="workspace-label">ESPACE DE TRAVAIL</div>
+        {user.role !== "staff" && <div className="workspace-label">ESPACE DE TRAVAIL</div>}
         <div className="role-switcher">
           <span className="role-switcher-icon">
             <Shield size={16} />
           </span>
           <span className="role-switcher-copy">
             <small>Connecté en tant que</small>
-            <strong>{roleLabels[user.role]}</strong>
+            <strong>{roleTitle}</strong>
           </span>
           <ChevronDown size={15} className="role-chevron" />
         </div>
@@ -115,7 +123,7 @@ export function AppShell() {
         </nav>
 
         <div className="sidebar-bottom">
-          {user.role === "player" && (
+          {user.role !== "admin" && (
             <button type="button" className="nav-link sidebar-logout" onClick={() => void signOut()}>
               <LogOut size={17} strokeWidth={1.9} />
               <span>Déconnexion</span>
@@ -168,6 +176,15 @@ export function AppShell() {
                 }}
                 onClose={() => setNotificationsOpen(false)}
               />
+            ) : user.role === "staff" ? (
+              <StaffNotificationBell
+                open={notificationsOpen}
+                onToggle={() => {
+                  setNotificationsOpen((value) => !value);
+                  setProfileOpen(false);
+                }}
+                onClose={() => setNotificationsOpen(false)}
+              />
             ) : (
               <div className="popover-anchor">
                 <button
@@ -203,7 +220,7 @@ export function AppShell() {
                 <span className="avatar">{initials(displayName(user))}</span>
                 <span className="profile-trigger-copy">
                   <strong>{displayName(user)}</strong>
-                  <small>{roleLabels[user.role]}</small>
+                  <small>{roleTitle}</small>
                 </span>
                 <ChevronDown size={15} />
               </button>
@@ -225,7 +242,7 @@ export function AppShell() {
                     <CircleUserRound size={16} />
                     Mon profil
                   </Link>
-                  {(user.role === "admin" || user.role === "player") && (
+                  {(user.role === "admin" || user.role === "player" || user.role === "staff") && (
                     <Link className="profile-menu-link" to={`${home}/parametres`} onClick={() => setProfileOpen(false)}>
                       <Settings size={16} />
                       Paramètres du compte
@@ -272,6 +289,20 @@ export function AppShell() {
                 onClick={() => {
                   setCoachOpen(false);
                   navigate("/player/assistant");
+                }}
+              >
+                Voir le périmètre préparé
+              </button>
+            </>
+          ) : user.role === "staff" ? (
+            <>
+              <p>Le Coach Assistant répondra à partir des seules données autorisées par votre profil et vos équipes affectées. Il sera connecté dans le bloc IA : aucune réponse n’est simulée pour le moment.</p>
+              <button
+                type="button"
+                className="btn btn-ghost coach-panel-link"
+                onClick={() => {
+                  setCoachOpen(false);
+                  navigate("/staff/assistant");
                 }}
               >
                 Voir le périmètre préparé

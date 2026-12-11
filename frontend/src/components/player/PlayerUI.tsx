@@ -12,7 +12,10 @@ import {
   Dumbbell,
   HeartPulse,
   Info,
+  Stethoscope,
   Target,
+  TriangleAlert,
+  UserCheck,
   UserX,
 } from "lucide-react";
 import type { ApiErrorResponse, Availability } from "../../types";
@@ -96,6 +99,9 @@ const notificationIcons: Record<string, typeof Bell> = {
   wellness: HeartPulse,
   goal: Target,
   stats: ChartNoAxesCombined,
+  availability: UserCheck,
+  followup: Stethoscope,
+  alert: TriangleAlert,
 };
 
 export function NotificationIcon({ kind }: { kind: string }) {

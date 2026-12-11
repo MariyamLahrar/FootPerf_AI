@@ -1,6 +1,13 @@
 import {
   Activity,
   BatteryCharging,
+  BatteryLow,
+  CalendarRange,
+  Gauge,
+  GitCompareArrows,
+  Stethoscope,
+  TriangleAlert,
+  UserCheck,
   Bell,
   Bot,
   BrainCircuit,
@@ -28,6 +35,8 @@ export interface NavigationItem {
   icon: LucideIcon;
   /** Module present dans le cahier des charges mais pas encore disponible. */
   soon?: boolean;
+  /** Espace STAFF : module backend (GET /staff-space/me -> modules) requis pour afficher l'entree. */
+  module?: string;
 }
 
 export interface NavigationSection {
@@ -71,19 +80,63 @@ export const navigationByRole: Record<UserRole, NavigationSection[]> = {
       ],
     },
   ],
+  // Espace STAFF : chaque entree est rattachee a un module backend ; AppShell n'affiche que les modules autorises.
   staff: [
     {
-      title: "MENU PRINCIPAL",
+      title: "ESPACE DE TRAVAIL",
       items: [
-        { label: "Vue d’ensemble", path: "", icon: LayoutDashboard },
-        { label: "Équipes affectées", path: "equipes", icon: Activity },
-        { label: "Joueurs", path: "joueurs", icon: UsersRound },
-        { label: "Matchs", path: "matchs", icon: CalendarDays },
-        { label: "Entraînements", path: "entrainements", icon: Dumbbell },
-        { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
-        { label: "Fatigue", path: "fatigue", icon: HeartPulse },
-        { label: "Prédictions", path: "predictions", icon: BrainCircuit },
-        { label: "Rapports", path: "rapports", icon: FileBarChart },
+        { label: "Tableau de bord", path: "", icon: LayoutDashboard, module: "overview" },
+        { label: "Mes équipes", path: "equipes", icon: Shield, module: "teams" },
+        { label: "Calendrier", path: "calendrier", icon: CalendarRange, module: "calendar" },
+      ],
+    },
+    {
+      title: "GESTION SPORTIVE",
+      items: [
+        { label: "Joueurs", path: "joueurs", icon: UsersRound, module: "players" },
+        { label: "Matchs", path: "matchs", icon: CalendarDays, module: "matches" },
+        { label: "Entraînements", path: "entrainements", icon: Dumbbell, module: "trainings" },
+        { label: "Disponibilité", path: "disponibilite", icon: UserCheck, module: "availability" },
+      ],
+    },
+    {
+      title: "ANALYSE",
+      items: [
+        { label: "Statistiques", path: "statistiques", icon: ChartNoAxesCombined, module: "statistics" },
+        { label: "Performances", path: "performances", icon: Activity, module: "performance" },
+        { label: "Comparaisons", path: "comparaisons", icon: GitCompareArrows, module: "comparison" },
+        { label: "Rapports", path: "rapports", icon: FileBarChart, module: "reports" },
+      ],
+    },
+    {
+      title: "SUIVI PHYSIQUE",
+      items: [
+        { label: "Charge physique", path: "charge", icon: Gauge, module: "load" },
+        { label: "Fatigue", path: "fatigue", icon: BatteryLow, module: "fatigue" },
+        { label: "Bien-être", path: "bien-etre", icon: HeartPulse, module: "wellness" },
+        { label: "Récupération", path: "recuperation", icon: BatteryCharging, module: "recovery" },
+      ],
+    },
+    {
+      title: "SUIVI MÉDICAL",
+      items: [
+        { label: "Blessures", path: "blessures", icon: Stethoscope, module: "injuries" },
+        { label: "Suivi médical", path: "suivi-medical", icon: ClipboardList, module: "medical" },
+      ],
+    },
+    {
+      title: "ACCOMPAGNEMENT",
+      items: [
+        { label: "Alertes", path: "alertes", icon: TriangleAlert, module: "alerts" },
+        { label: "Notifications", path: "notifications", icon: Bell, module: "notifications" },
+        { label: "Coach Assistant", path: "assistant", icon: Bot, module: "assistant" },
+      ],
+    },
+    {
+      title: "COMPTE",
+      items: [
+        { label: "Mon profil", path: "profil", icon: UserRound, module: "profile" },
+        { label: "Paramètres", path: "parametres", icon: Settings, module: "settings" },
       ],
     },
   ],
@@ -126,6 +179,14 @@ export const navigationByRole: Record<UserRole, NavigationSection[]> = {
 
 export function navigationItems(role: UserRole): NavigationItem[] {
   return navigationByRole[role].flatMap((section) => section.items);
+}
+
+/** Filtre les sections selon les modules autorises (sections vides masquees). */
+export function filterSections(sections: NavigationSection[], modules: readonly string[] | null): NavigationSection[] {
+  if (modules === null) return sections.map((section) => ({ ...section, items: section.items.filter((item) => !item.module) }));
+  return sections
+    .map((section) => ({ ...section, items: section.items.filter((item) => !item.module || modules.includes(item.module)) }))
+    .filter((section) => section.items.length > 0);
 }
 
 export function isModuleAllowed(role: UserRole, module: string): boolean {

@@ -52,6 +52,26 @@ export const staffStatusLabels: Record<StaffStatus, string> = {
   archived: "Archivé",
 };
 
+/** Libelles des permissions STAFF (backend : app/permissions/scopes.py, docs/staff-permissions.md). */
+export const capabilityLabels: Record<string, string> = {
+  view_team: "Consulter ses équipes et l’effectif",
+  view_performance: "Consulter statistiques et performances",
+  manage_matches: "Créer et modifier les matchs",
+  manage_lineup: "Gérer les compositions",
+  edit_match_stats: "Saisir les statistiques de match",
+  manage_training: "Planifier les entraînements",
+  record_attendance: "Enregistrer les présences",
+  edit_physical_data: "Saisir / importer les données physiques",
+  view_load: "Consulter la charge physique",
+  view_wellness: "Consulter le bien-être",
+  view_wellness_comments: "Lire les commentaires de bien-être",
+  view_availability: "Consulter la disponibilité",
+  manage_availability: "Gérer les absences non médicales",
+  view_medical: "Consulter les dossiers médicaux",
+  edit_medical: "Mettre à jour les dossiers médicaux",
+  view_reports: "Exporter les rapports",
+};
+
 export const sportStatusLabels: Record<SportStatus, string> = {
   professional: "Professionnel",
   amateur: "Amateur",

@@ -154,6 +154,131 @@ async function playerSpace() {
 }
 const check = (name, ok) => { total++; if (ok) pass++; console.log(`${ok ? "PASS" : "FAIL"} ${name}`); };
 
+// Espace STAFF : les menus et pages dependent du profil (modules renvoyes par GET /staff-space/me).
+const STAFF_MODULES = {
+  teams: ["equipes", "Mes équipes", ".team-card"],
+  calendar: ["calendrier", "Calendrier", ".month-day"],
+  players: ["joueurs", "Joueurs", ".player-card"],
+  matches: ["matchs", "Matchs", ".data-table tbody tr"],
+  trainings: ["entrainements", "Entraînements", ".data-table tbody tr"],
+  availability: ["disponibilite", "Disponibilité", ".data-table tbody tr"],
+  statistics: ["statistiques", "Statistiques", ".data-table tbody tr"],
+  performance: ["performances", "Performances", ".dimension-card"],
+  comparison: ["comparaisons", "Comparaisons", ".tabs"],
+  reports: ["rapports", "Rapports", ".report-card"],
+  load: ["charge", "Charge physique", ".heatmap-cell"],
+  fatigue: ["fatigue", "Fatigue", ".data-table tbody tr"],
+  wellness: ["bien-etre", "Bien-être", ".data-table tbody tr"],
+  recovery: ["recuperation", "Récupération", ".data-table tbody tr"],
+  injuries: ["blessures", "Blessures", ".data-table tbody tr"],
+  medical: ["suivi-medical", "Suivi médical", ".timeline, .recent-list li, .data-table tbody tr"],
+  alerts: ["alertes", "Alertes", ".alert-list li, .empty-state"],
+  notifications: ["notifications", "Notifications", ".notification-row, .empty-state"],
+  assistant: ["assistant", "Coach Assistant", ".capability-list li"],
+  profile: ["profil", "Mon profil", ".capability-list li"],
+  settings: ["parametres", "Paramètres", ".settings-card"],
+};
+async function apiContext(prefix) {
+  const login = await (await fetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: creds[`${prefix}_EMAIL`], password: creds[`${prefix}_PASSWORD`] }) })).json();
+  return (await fetch(`${API}/staff-space/me`, { headers: { Authorization: `Bearer ${login.access_token}` } })).json();
+}
+async function staffSpace(prefix, label) {
+  const me = await apiContext(prefix);
+  const tag = `staff/${me.member.profile}`;
+  check(`${tag}: connexion -> /staff`, await login(prefix) && await waitFor(`location.pathname === "/staff"`));
+  check(`${tag}: accueil personnalise (nom + profil « ${me.member.profile_label} »)`, await waitFor(`document.querySelector(".staff-welcome h1")?.innerText.includes(${JSON.stringify(me.member.first_name)}) && document.querySelector(".staff-profile-pill")?.innerText.includes(${JSON.stringify(me.member.profile_label)})`, 15000));
+  check(`${tag}: KPI du tableau de bord`, await waitFor(`document.querySelectorAll(".kpi-card").length >= 5 && !document.querySelector(".error-card")`, 15000));
+  await sleep(900); await shot(`staff-${label}-dashboard.png`);
+  const visible = Object.entries(STAFF_MODULES).filter(([key]) => me.modules.includes(key));
+  const hidden = Object.entries(STAFF_MODULES).filter(([key]) => !me.modules.includes(key));
+  check(`${tag}: barre laterale = ${me.modules.length} modules autorises`, await waitFor(`document.querySelectorAll(".side-nav .nav-link").length === ${me.modules.length}`));
+  for (const [key, [path, title, selector]] of visible) {
+    await nav(`/staff/${path}`);
+    const ok = await waitFor(`document.querySelector(".page-heading-row h1")?.innerText.startsWith(${JSON.stringify(title)}) && document.querySelectorAll(${JSON.stringify(selector)}).length > 0 && !document.querySelector(".error-card") && !document.querySelector(".staff-locked")`, 20000);
+    check(`${tag}: module ${key} (/staff/${path}) avec donnees reelles`, ok);
+    await sleep(500); await shot(`staff-${label}-${path}.png`);
+  }
+  for (const [key, [path]] of hidden.slice(0, 4)) {
+    await nav(`/staff/${path}`);
+    check(`${tag}: module ${key} non autorise -> page verrouillee`, await waitFor(`!!document.querySelector(".staff-locked") && !document.querySelector(".data-table")`));
+  }
+  // Fiches detaillees
+  for (const [list, detail] of [["joueurs", ".detail-hero h1"], ["matchs", ".pitch"], ["entrainements", ".detail-hero h1"], ["equipes", ".detail-hero h1"]]) {
+    await nav(`/staff/${list}`);
+    await waitFor(`!!document.querySelector('a[href^="/staff/${list}/"]')`, 15000);
+    await ev(`document.querySelector('a[href^="/staff/${list}/"]').click()`);
+    check(`${tag}: fiche ${list}`, await waitFor(`location.pathname.startsWith("/staff/${list}/") && !!document.querySelector(${JSON.stringify(detail)}) && !document.querySelector(".error-card")`, 15000));
+    await sleep(600); await shot(`staff-${label}-${list}-detail.png`);
+  }
+  // Cloche de notifications
+  await ev(`document.querySelector(".notification-button").click()`);
+  check(`${tag}: cloche de notifications`, await waitFor(`!!document.querySelector(".player-bell") && (document.querySelectorAll(".player-bell-item").length > 0 || document.querySelector(".player-bell").innerText.includes("Aucune notification"))`));
+  await ev(`document.querySelector(".notification-button").click()`);
+  return me;
+}
+async function staffInteractions(me, label) {
+  const tag = `staff/${me.member.profile}`;
+  if (me.member.profile === "coach") {
+    // Composition sur le terrain : match joue, changement de schema puis enregistrement.
+    await nav("/staff/matchs");
+    await waitFor(`document.querySelector(".page-heading-row h1")?.innerText === "Matchs" && document.querySelectorAll(".data-table tbody tr").length > 0`, 15000);
+    await setValue('select[aria-label="Statut"]', "played");
+    await waitFor(`document.querySelectorAll(".data-table tbody tr").length > 0 && [...document.querySelectorAll(".data-table tbody tr")].every(r => r.innerText.includes("Joué"))`, 10000);
+    await ev(`document.querySelector('a[href^="/staff/matchs/"]').click()`);
+    check(`${tag}: terrain interactif avec 11 titulaires`, await waitFor(`document.querySelectorAll(".pitch-slot.is-filled").length === 11`, 15000));
+    const before = await ev(`document.querySelector('select[aria-label="Schéma"]').value`);
+    const next = before === "4-4-2" ? "4-3-3" : "4-4-2";
+    await setValue('select[aria-label="Schéma"]', next);
+    await clickText(".panel-heading button", "Enregistrer");
+    check(`${tag}: composition enregistree (${before} -> ${next})`, await waitFor(`!!document.querySelector(".toast-success") && document.body.innerText.includes("Schéma ${next}")`, 10000));
+    await sleep(400); await shot(`staff-${label}-lineup.png`);
+    await setValue('select[aria-label="Schéma"]', before);
+    await clickText(".panel-heading button", "Enregistrer");
+    await waitFor(`document.body.innerText.includes("Schéma ${before}")`, 10000);
+    await clickText(".tab", "Statistiques individuelles");
+    check(`${tag}: statistiques individuelles editables`, await waitFor(`document.querySelectorAll(".data-table .grid-input:not([disabled])").length > 0`));
+  }
+  if (me.member.profile === "physical_trainer") {
+    await nav("/staff/entrainements");
+    await waitFor(`document.querySelector(".page-heading-row h1")?.innerText === "Entraînements" && document.querySelectorAll(".data-table tbody tr").length > 0`, 15000);
+    await setValue('select[aria-label="Statut"]', "completed");
+    await waitFor(`document.querySelectorAll(".data-table tbody tr").length > 0 && [...document.querySelectorAll(".data-table tbody tr")].every(r => r.innerText.includes("Réalisée"))`, 10000);
+    await ev(`document.querySelector('a[href^="/staff/entrainements/"]').click()`);
+    check(`${tag}: saisie des donnees physiques (GPS, FC, RPE)`, await waitFor(`document.querySelectorAll('input[aria-label^="Dist. km"]:not([disabled])').length > 0`, 15000));
+    await clickText(".detail-hero button", "Import GPS");
+    check(`${tag}: assistant d'import GPS (modele + previsualisation)`, await waitFor(`!!document.querySelector(".import-drop") && document.body.innerText.includes("modèle pré-rempli")`));
+    await sleep(300); await shot(`staff-${label}-gps-import.png`);
+    await clickText(".modal-footer button", "Fermer");
+    await nav("/staff/bien-etre");
+    check(`${tag}: commentaires de bien-etre visibles`, await waitFor(`document.body.innerText.includes("Commentaires visibles pour votre profil")`, 15000));
+  }
+  if (me.member.profile === "performance_analyst") {
+    await nav("/staff/statistiques");
+    await waitFor(`document.querySelector(".page-heading-row h1")?.innerText === "Statistiques" && document.querySelectorAll(".data-table tbody tr").length > 1`, 15000);
+    await clickText(".data-table th", "B");
+    check(`${tag}: tri du tableau statistique`, await waitFor(`[...document.querySelectorAll(".data-table th")].some(th => th.innerText.includes("▼") || th.innerText.includes("▲"))`));
+    await nav("/staff/comparaisons");
+    await waitFor(`document.querySelectorAll('select[aria-label="Ajouter un joueur"] option').length > 2`, 15000);
+    for (let i = 0; i < 2; i++) { const v = await ev(`document.querySelectorAll('select[aria-label="Ajouter un joueur"] option')[1].value`); await setValue('select[aria-label="Ajouter un joueur"]', v); await sleep(200); }
+    check(`${tag}: comparaison de deux joueurs (radar + tableau)`, await waitFor(`document.querySelectorAll(".compare-pick").length === 2 && document.querySelectorAll("canvas").length >= 2`, 15000));
+    await sleep(500); await shot(`staff-${label}-comparison.png`);
+    await nav("/staff/bien-etre");
+    check(`${tag}: aucun acces au bien-etre`, await waitFor(`!!document.querySelector(".staff-locked")`));
+  }
+  if (me.member.profile === "medical") {
+    await nav("/staff/blessures");
+    await waitFor(`!!document.querySelector('a[href^="/staff/blessures/"]')`, 15000);
+    await ev(`document.querySelector('a[href^="/staff/blessures/"]').click()`);
+    check(`${tag}: dossier medical confidentiel et historique de suivi`, await waitFor(`!!document.querySelector(".confidential-box") && document.querySelectorAll(".timeline li").length > 0`, 15000));
+    await sleep(400); await shot(`staff-${label}-injury.png`);
+    await nav("/staff/suivi-medical");
+    check(`${tag}: journal des acces medicaux`, await waitFor(`document.body.innerText.includes("Journal des accès") && document.querySelectorAll(".data-table tbody tr").length > 0`, 15000));
+  }
+  await ev(`document.querySelector(".profile-trigger").click()`); await sleep(150);
+  await ev(`document.querySelector(".signout-button").click()`);
+  check(`${tag}: deconnexion`, await waitFor(`location.pathname === "/login"`));
+}
+
 await go(`${B}/admin`);
 check("route protegee sans session -> /login", await waitFor(`location.pathname === "/login"`));
 await shot("login.png");
@@ -163,8 +288,13 @@ for (const role of ["admin", "staff", "player"]) {
     set(document.querySelector("#email"), ${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`])});
     set(document.querySelector("#password"), ${JSON.stringify(creds[`${role.toUpperCase()}_PASSWORD`])});
     document.querySelector(".login-submit").click(); })()`);
-  check(`${role}: redirection automatique vers /${role}`, await waitFor(`location.pathname === "/${role}" && !!document.querySelector(".page-heading-row h1, .player-hero-card h1")`));
-  if (role !== "player") check(`${role}: email reel affiche`, await waitFor(`document.body.innerText.includes(${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`].split("@")[0])})`));
+  check(`${role}: redirection automatique vers /${role}`, await waitFor(`location.pathname === "/${role}" && !!document.querySelector(".page-heading-row h1, .player-hero-card h1, .staff-welcome h1")`, 15000));
+  if (role === "admin") check(`${role}: email reel affiche`, await waitFor(`document.body.innerText.includes(${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`].split("@")[0])})`));
+  if (role === "staff") {
+    await ev(`document.querySelector(".profile-trigger").click()`);
+    check("staff: email reel dans le menu du compte", await waitFor(`document.querySelector(".profile-popover")?.innerText.includes(${JSON.stringify(creds.STAFF_EMAIL)})`));
+    await ev(`document.querySelector(".profile-trigger").click()`);
+  }
   if (role === "admin") check("admin: 8 KPI PostgreSQL affiches", await waitFor(`document.querySelectorAll(".kpi-value").length === 8 && document.querySelector(".kpi-value").innerText !== "0"`));
   if (role === "admin") check("admin: 5 graphiques ECharts rendus", await waitFor(`document.querySelectorAll(".chart-card canvas").length >= 5`, 20000));
   if (role === "admin") check("admin: activite recente et prochains evenements", await waitFor(`document.querySelectorAll(".activity-list li").length > 0 && document.querySelectorAll(".event-list li").length > 0`));
@@ -206,24 +336,28 @@ for (const role of ["admin", "staff", "player"]) {
     check("admin: predictions IA marquees non disponibles", await waitFor(`document.body.innerText.includes("Non disponible dans cette version")`));
   } else {
     // Modules reserves a l'admin : redirection. Modules prevus pour l'espace : simple page d'attente, sans donnees admin.
-    const forbidden = role === "staff" ? ["utilisateurs", "parametres", "disponibilite"] : ["utilisateurs", "equipes", "joueurs", "rapports"];
+    const forbidden = role === "staff" ? ["utilisateurs", "staff", "predictions"] : ["utilisateurs", "equipes", "joueurs", "rapports"];
     for (const mod of forbidden) {
       await ev(`history.pushState({}, "", "/${role}/${mod}"); dispatchEvent(new PopStateEvent("popstate"))`);
       check(`${role}: module admin /${role}/${mod} refuse`, await waitFor(`location.pathname === "/${role}"`));
     }
-    if (role === "staff") for (const mod of ["equipes", "joueurs", "rapports"]) {
-      await ev(`history.pushState({}, "", "/staff/${mod}"); dispatchEvent(new PopStateEvent("popstate"))`);
-      check(`staff: /staff/${mod} = espace en preparation, aucune donnee admin`, await waitFor(`!!document.querySelector(".module-empty-panel") && !document.querySelector(".data-table, .team-card")`));
-    }
   }
   if (role === "player") await playerSpace();
-  else {
+  else if (role === "staff") {
+    await ev(`history.pushState({}, "", "/staff/profil"); dispatchEvent(new PopStateEvent("popstate"))`);
+    check("staff: page profil (affectations et permissions en lecture seule)", await waitFor(`!!document.querySelector(".staff-profile-pill") && document.querySelectorAll(".capability-list li").length > 0`, 15000));
+  } else {
     await ev(`history.pushState({}, "", "/${role}/profil"); dispatchEvent(new PopStateEvent("popstate"))`);
     check(`${role}: page profil`, await waitFor(`document.querySelector(".profile-card h2")?.innerText === ${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`].split("@")[0])}`));
   }
   await ev(`document.querySelector(".profile-trigger").click()`); await sleep(150);
   await ev(`document.querySelector(".signout-button").click()`);
   check(`${role}: deconnexion -> /login`, await waitFor(`location.pathname === "/login" && !sessionStorage.getItem("footperf_access_token")`));
+}
+// Quatre profils STAFF : menus, pages, fiches et actions propres a chaque profil.
+for (const [prefix, label] of [["STAFF", "coach"], ["STAFF_PHYSICAL", "prepa"], ["STAFF_ANALYST", "analyste"], ["STAFF_MEDICAL", "medical"]]) {
+  const me = await staffSpace(prefix, label);
+  await staffInteractions(me, label);
 }
 // Second joueur : il voit son propre profil, jamais celui du premier.
 await login("PLAYER2");

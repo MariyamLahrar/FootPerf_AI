@@ -14,23 +14,10 @@ import { useTeamOptions } from "../../hooks/useAdminOptions";
 import { useDebounce } from "../../hooks/useDebounce";
 import { adminApi } from "../../lib/adminApi";
 import { apiErrorMessage, apiFieldErrors } from "../../lib/api";
-import { options, staffProfileLabels, staffStatusLabels } from "../../lib/format";
+import { capabilityLabels, options, staffProfileLabels, staffStatusLabels } from "../../lib/format";
 import type { StaffMember, StaffProfile, StaffStatus } from "../../types";
 
 const statusTones: Record<StaffStatus, BadgeTone> = { active: "green", inactive: "amber", archived: "slate" };
-const capabilityLabels: Record<string, string> = {
-  view_team: "Consulter ses équipes",
-  view_performance: "Consulter les performances",
-  manage_lineup: "Gérer les compositions",
-  edit_match_stats: "Saisir les statistiques de match",
-  manage_training: "Planifier les entraînements",
-  edit_physical_data: "Saisir les données physiques",
-  view_availability: "Consulter la disponibilité",
-  manage_availability: "Gérer les indisponibilités",
-  view_medical: "Consulter le dossier médical",
-  edit_medical: "Mettre à jour le dossier médical",
-  view_reports: "Consulter les rapports",
-};
 
 export function StaffPage() {
   const toast = useToast();

@@ -128,6 +128,78 @@ keys=[(x["kind"],x["title"],x["body"]) for x in n["items"]]
 check("player: notifications sans doublon", len(keys)==len(set(keys)))
 if n["items"]:
     check("player2: notification du joueur 1 -> 404", req("POST",f"/player/me/notifications/{n['items'][0]['id']}/read",token=ptok["PLAYER2"])[0]==404)
+# ---------------------------------------------------------------- espace STAFF (4 profils)
+STAFF_ACCOUNTS={"STAFF":"coach","STAFF_PHYSICAL":"physical_trainer","STAFF_ANALYST":"performance_analyst","STAFF_MEDICAL":"medical"}
+# Route -> capacite requise (None = toute personne du staff avec une equipe affectee).
+STAFF_ROUTES={"/overview":None,"/teams":None,"/players":None,"/calendar":None,"/matches":None,"/trainings":None,
+              "/alerts":None,"/notifications":None,"/assistant":None,"/availability":"view_availability",
+              "/statistics":"view_performance","/load":"view_load","/wellness":"view_wellness","/recovery":"view_wellness",
+              "/medical/injuries":"view_medical","/medical/audit":"view_medical"}
+stok, sme = {}, {}
+for key, profile in STAFF_ACCOUNTS.items():
+    s,_,b=req("POST","/auth/login",{"email":creds[f"{key}_EMAIL"],"password":creds[f"{key}_PASSWORD"]})
+    check(f"staff/{profile}: login", s==200)
+    stok[profile]=json.loads(b)["access_token"]
+    me=sme[profile]=J(req("GET","/staff-space/me",token=stok[profile]))
+    check(f"staff/{profile}: profil resolu par le serveur ({len(me['modules'])} modules, {len(me['teams'])} equipe(s))", me["member"]["profile"]==profile and len(me["teams"])>0)
+    for route, cap in STAFF_ROUTES.items():
+        st=req("GET","/staff-space"+route,token=stok[profile])[0]
+        exp=200 if cap is None or cap in me["capabilities"] else 403
+        check(f"staff/{profile}: GET {route} -> {st} (attendu {exp})", st==exp)
+for role in ("admin","player"):
+    tok = tokens[role] if role=="admin" else ptok["PLAYER"]
+    check(f"{role}: /staff-space refuse (403)", req("GET","/staff-space/me",token=tok)[0]==403)
+check("staff-space sans jeton -> 401", req("GET","/staff-space/me")[0]==401)
+coach, phys, analyst, medic = (stok[p] for p in ("coach","physical_trainer","performance_analyst","medical"))
+# Confidentialite medicale : statut partageable seulement pour les profils non medicaux.
+inj=J(req("GET","/staff-space/medical/injuries?status=active",token=medic))["items"]
+if inj:
+    i0=inj[0]
+    check("medical: dossier detaille avec observations confidentielles", "confidential_notes" in J(req("GET",f"/staff-space/medical/injuries/{i0['id']}",token=medic)))
+    check("coach: dossier medical -> 403", req("GET",f"/staff-space/medical/injuries/{i0['id']}",token=coach)[0]==403)
+    pc=J(req("GET",f"/staff-space/players/{i0['player_id']}",token=coach))
+    check("coach: fiche joueur sans section medicale, motif « Raison médicale »", "medical" not in pc and pc["availability"]["label"] in ("Raison médicale","En reprise") and i0["injury_type"] not in json.dumps(pc, ensure_ascii=False))
+    pm=J(req("GET",f"/staff-space/players/{i0['player_id']}",token=medic))
+    check("medical: fiche joueur avec section medicale", isinstance(pm.get("medical"), list) and len(pm["medical"])>0)
+    audit=J(req("GET","/staff-space/medical/audit",token=medic))
+    check("medical: acces trace dans le journal", any(a["action"] in ("view","list","view_player") for a in audit))
+# Matchs : composition validee cote serveur.
+played=J(req("GET","/staff-space/matches?status=played&page_size=1",token=coach))["items"]
+if played:
+    mid=played[0]["id"]; md=J(req("GET",f"/staff-space/matches/{mid}",token=coach))
+    rows=[{"player_id":p["id"],"is_starter":True} for p in md["roster"][:12]]
+    check("coach: composition de 12 titulaires refusee (422)", req("PUT",f"/staff-space/matches/{mid}/lineup",{"formation":"4-3-3","rows":rows},token=coach)[0]==422)
+    check("analyste: composition refusee (403)", req("PUT",f"/staff-space/matches/{mid}/lineup",{"formation":"4-3-3","rows":rows[:11]},token=analyst)[0]==403)
+    s,_,b=req("GET",f"/staff-space/reports/matches/{mid}?format=pdf",token=coach)
+    check("coach: rapport de match PDF", s==200 and b[:5]==b"%PDF-")
+# Entrainements : import GPS (previsualisation seulement, rien n'est enregistre) et presences.
+done=J(req("GET","/staff-space/trainings?status=completed&page_size=1",token=phys))["items"]
+if done:
+    sid=done[0]["id"]
+    s,_,tpl=req("GET",f"/staff-space/trainings/gps-template.csv?session_id={sid}",token=phys)
+    check("prepa: modele CSV GPS pre-rempli", s==200 and b"distance_km" in tpl)
+    s,_,b=req("POST",f"/staff-space/trainings/{sid}/gps-import",{"csv":tpl.decode("utf-8-sig"),"confirm":False},token=phys)
+    pv=json.loads(b) if s==200 else {}
+    check("prepa: previsualisation GPS (aucune ecriture)", s==200 and pv.get("applied") is False and pv["summary"]["rows"]>0)
+    bad="numero;distance_km;vitesse_max_kmh\n999;55;80\n"
+    s,_,b=req("POST",f"/staff-space/trainings/{sid}/gps-import",{"csv":bad,"confirm":False},token=phys)
+    check("prepa: lignes invalides signalees (joueur inconnu, unites)", s==200 and json.loads(b)["summary"]["invalid"]==1)
+    check("coach: import GPS refuse (403)", req("POST",f"/staff-space/trainings/{sid}/gps-import",{"csv":bad},token=coach)[0]==403)
+    check("analyste: presences refusees (403)", req("PUT",f"/staff-space/trainings/{sid}/attendance",{"rows":[]},token=analyst)[0]==403)
+# Bien-etre : commentaires reserves au preparateur et au medical ; aucun droit d'ecriture.
+check("coach: commentaires de bien-etre masques", J(req("GET","/staff-space/wellness",token=coach))["comments_visible"] is False)
+check("prepa: commentaires de bien-etre visibles", J(req("GET","/staff-space/wellness",token=phys))["comments_visible"] is True)
+# Rapports et notifications.
+team0=sme["coach"]["teams"][0]["id"]
+s,_,b=req("GET",f"/staff-space/reports/teams/{team0}?format=csv",token=coach)
+check("coach: rapport d'equipe CSV", s==200 and b.startswith(b"\xef\xbb\xbf"))
+check("analyste: rapport de charge refuse (403)", req("GET","/staff-space/reports/load?format=pdf",token=analyst)[0]==403)
+s,_,b=req("GET","/staff-space/reports/load?format=pdf",token=phys)
+check("prepa: rapport de charge PDF", s==200 and b[:5]==b"%PDF-")
+n1=J(req("GET","/staff-space/notifications",token=coach)); n2=J(req("GET","/staff-space/notifications",token=coach))
+check("coach: notifications sans doublon (2 synchronisations)", n1["total"]==n2["total"] and len({(x["kind"],x["title"],x["body"]) for x in n2["items"]})==n2["total"])
+if n2["items"]:
+    check("medical: notification d'un autre membre -> 404", req("POST",f"/staff-space/notifications/{n2['items'][0]['id']}/read",token=medic)[0]==404)
 ok=sum(c for _,c in results); print()
 print(f"{ok}/{len(results)} verifications reussies")
 raise SystemExit(0 if ok==len(results) else 1)
