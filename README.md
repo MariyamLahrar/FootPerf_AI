@@ -42,7 +42,8 @@ générés dans `backend/.env.demo` (fichier local ignoré par Git).
 noms « FootPerf Démo… », adversaires « (fictif) ») : 2 équipes, 25 joueurs, 4 membres du staff,
 10 matchs (7 joués avec statistiques individuelles), 20 séances (14 réalisées avec présences
 et données physiques) et 5 absences. Le script est déterministe et idempotent ; il ne supprime
-jamais de compte. `--reset` supprime uniquement les données de démonstration puis les recrée.
+jamais de compte. `--reset` supprime uniquement les données de démonstration puis les recrée ;
+il est **refusé sur la base principale** (réservé à la base de test).
 Il complète aussi l’espace PLAYER sans rien supprimer : second compte joueur
 `player2@footperf.example.com` (mot de passe écrit dans `backend/.env.demo` sous `PLAYER2_*`),
 liaison des comptes joueurs à « Nabil Amrani » et « Rayan Benjelloun », 30 jours de
@@ -145,36 +146,55 @@ L’espace STAFF (`/staff`) n’est pas encore développé : il affiche le profi
 pages d’attente. Toute URL d’un autre espace ou d’un module non
 autorisé redirige vers l’espace du rôle. L’inscription publique est désactivée.
 
+## Sauvegardes et sécurité des données
+
+Git ne sauvegarde **pas** les données PostgreSQL. Procédures complètes, protections et limites :
+[`docs/database-safety.md`](docs/database-safety.md) ; règles de travail : [`CLAUDE.md`](CLAUDE.md).
+
+```powershell
+.\scripts\db\backup.ps1 -VerifyRestore    # sauvegarde horodatée dans backups/ + restauration de contrôle
+.\scripts\db\verify-restore.ps1           # restaure la dernière sauvegarde dans une base temporaire isolée
+.\scripts\db\migrate.ps1 [-Apply]         # procédure de migration en 8 étapes (sauvegarde d'abord)
+```
+
+La base principale est protégée par des déclencheurs PostgreSQL (DROP, TRUNCATE, suppressions
+massives) installés par `app.cli.setup_db_safety` ; `alembic downgrade`, `alembic stamp` et
+`seed_demo_data --reset` y sont refusés.
+
 ## Tests
 
-```powershell
-cd C:\Users\hp\Desktop\FootPerf_AI\backend
-..\.venv\Scripts\python.exe -m pytest
-```
+Les tests s’exécutent **uniquement** sur l’environnement de test isolé : base
+`footperf_ai_test` (rôle `footperf_test`, configuration `backend/.env.test`), API sur le port
+8001, frontend sur le port 5174. Ils refusent de démarrer s’ils visent la base principale.
 
-52 tests : authentification, sessions et refresh tokens, utilisateurs, CRUD et règles
-métier de tous les modules ADMIN, puis espace PLAYER (règles de calcul, isolation entre joueurs,
-champs verrouillés, RPE, questionnaire, objectifs, notifications sans doublon) sur un schéma PostgreSQL isolé (`pytest_footperf`, vidé à
-chaque test — la base de l’application n’est pas modifiée).
-
-Frontend : depuis `frontend/`, `npm run build`.
-
-Tests de bout en bout (API et frontend lancés, comptes de démonstration créés), depuis la racine :
+Préparation (une fois) : `app.cli.setup_db_safety` (voir `docs/database-safety.md`), puis
+`.\scripts\test-env\init-test-db.ps1` (migrations + données synthétiques ; comptes de test
+dans `backend/.env.test.demo`).
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\smoke_api.py   # 119 vérifications : JWT, 403 par rôle, modules ADMIN, PDF, confidentialité, espace PLAYER, isolation de 2 joueurs
-node scripts\smoke_ui.mjs                          # 93 vérifications : 4 comptes, 11 modules ADMIN, 13 modules PLAYER, formulaires, persistance
+.\scripts\test-env\start-test-backend.ps1    # terminal 1 : API de test (8001)
+.\scripts\test-env\start-test-frontend.ps1   # terminal 2 : frontend de test (5174)
+.\scripts\test-env\run-tests.ps1             # terminal 3 : pytest + smoke API + smoke UI + contrôle de la base principale
 ```
 
-`smoke_api.py` réutilise une équipe « Equipe test smoke » (créée au premier passage puis
-archivée) pour vérifier création, modification, persistance et archivage. `smoke_ui.mjs`
-enregistre le questionnaire du jour et un RPE du compte `player@`, et crée puis archive un
-objectif « Objectif test UI ».
-```
+- `pytest` (depuis `backend/`) — 67 tests : authentification, sessions, utilisateurs, modules
+  ADMIN, espace PLAYER, et 15 tests des protections de la base. Les tests d’intégration
+  tournent dans un schéma `pytest_footperf` de `footperf_ai_test`, vidé à chaque test.
+- `scripts\smoke_api.py` — 120 vérifications : JWT, 403 par rôle, modules ADMIN, PDF,
+  confidentialité, espace PLAYER, isolation de 2 joueurs ; refuse toute API qui ne répond pas
+  `environment=test`.
+- `node scripts\smoke_ui.mjs` — 94 vérifications : 4 comptes, 11 modules ADMIN, 13 modules
+  PLAYER, formulaires, persistance ; vérifie que toutes les requêtes du navigateur visent l’API
+  de test.
+- Frontend : depuis `frontend/`, `npm run build`.
+
+`run-tests.ps1` prend un instantané en lecture seule de la base principale avant et après les
+tests et échoue si une ligne a disparu.
 
 ## Sécurité
 
-- Aucun secret dans le dépôt : tout passe par `backend/.env` (ignoré par Git).
+- Aucun secret dans le dépôt : tout passe par `backend/.env` / `backend/.env.test` (ignorés par
+  Git, modèles `*.example` sans secret) ; `backups/` et les fichiers `*.dump` sont ignorés.
 - Les identifiants générés sont conservés dans `backend/.env.demo` (ignoré par Git) ; ne pas
   les utiliser en production.
 - Jeton d’accès JWT court (15 min) en `sessionStorage` ; refresh token opaque en cookie

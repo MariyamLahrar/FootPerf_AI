@@ -101,6 +101,20 @@ Délai : 21 jours (début le 07/12/2026).
   à zéro). Les comptes et mots de passe sont intacts. Règle adoptée : aucune rétrogradation de
   migration sur la base réelle, uniquement sur un schéma de test.
 
+- **11/12/2026 — Sécurisation PostgreSQL (avant STAFF)** : aucune fonctionnalité métier.
+  Sauvegardes `pg_dump` horodatées et validées (`backups/`, ignoré par Git, manifeste SHA-256 et
+  comptages), vérification de restauration dans une base temporaire isolée, procédure de
+  migration en 8 étapes (`scripts/db/migrate.ps1`). Environnement de test isolé : base
+  `footperf_ai_test`, rôle `footperf_test` sans accès à la base principale, `backend/.env.test`,
+  API 8001, frontend 5174 ; pytest, `smoke_api.py` et `smoke_ui.mjs` refusent de viser la base
+  principale. Garde-fous PostgreSQL sur `footperf_ai` (propriétaire `postgres`, déclencheurs
+  contre DROP / TRUNCATE / suppressions massives) ; `alembic downgrade|stamp` et
+  `seed_demo_data --reset` refusés sur la base principale sans double autorisation interactive.
+  Règles consignées dans `CLAUDE.md` et `docs/database-safety.md`. Résultats (environnement de
+  test) : 67 tests pytest, `smoke_api.py` 120/120, `smoke_ui.mjs` 94/94 (toutes les requêtes
+  vers l’API 8001), build frontend réussi ; restauration de la sauvegarde vérifiée ; base
+  principale identique avant / après (instantanés comparés).
+
 ## Reste à faire
 
 - Espace STAFF : interfaces métier filtrées par équipes affectées (permissions backend déjà
@@ -114,3 +128,7 @@ Délai : 21 jours (début le 07/12/2026).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
   envoyé en JSON (pas de dépendance multipart) ; PDF généré par un module interne simple (polices
   standard, pas d’images).
+- Données : sauvegardes non planifiées automatiquement et stockées sur le même disque (copie
+  externe à faire) ; lignes de test de l’étape PLAYER encore présentes dans la base principale
+  (« Objectif test UI » archivé, questionnaire / RPE du jour de `player@`), à supprimer seulement
+  sur décision du propriétaire. Limites des garde-fous : voir `docs/database-safety.md` §8.

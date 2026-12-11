@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+!.env.*.example
+
+# --- Sauvegardes PostgreSQL (donnees reelles : jamais sur GitHub) ---
+backups/
+*.dump
+*.dump.partial
+*.sql.gz
 
 # --- Python ---
 .venv/

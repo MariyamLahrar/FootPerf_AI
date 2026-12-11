@@ -8,11 +8,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
+from app.core.db_safety import assert_test_database
 from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
 
 settings = get_settings()
 setup_logging(settings.debug)
+
+# Une instance de test (ENVIRONMENT=test) ne demarre jamais sur la base principale.
+if settings.environment.lower() == "test":
+    assert_test_database(settings.database_url, "Instance backend de test")
 
 app = FastAPI(
     title=f"{settings.app_name} API",

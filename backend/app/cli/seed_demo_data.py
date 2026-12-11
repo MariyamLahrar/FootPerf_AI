@@ -18,10 +18,11 @@ import argparse
 import random
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.auth.security import generate_temporary_password, hash_password
-from app.core.config import BACKEND_DIR
+from app.core.config import BACKEND_DIR, get_settings
+from app.core.db_safety import GUARD_SETTING, GUARD_VALUE, UnsafeDatabaseError, require_destructive_authorization
 from app.core.database import SessionLocal
 from app.models.player_space import GoalCategory, GoalMetric, Notification, PlayerGoal, PlayerRpeReport, WellnessEntry
 from app.models.sport import (
@@ -90,7 +91,8 @@ PLAYER_ACCOUNTS = {
     "player@footperf.example.com": ("Nabil", "Amrani"),
     "player2@footperf.example.com": ("Rayan", "Benjelloun"),
 }
-CREDENTIALS_FILE = BACKEND_DIR / ".env.demo"
+# backend/.env.demo (base principale) ou backend/.env.test.demo (base de test), ignores par Git.
+CREDENTIALS_FILE = BACKEND_DIR / get_settings().demo_credentials_file
 PROGRAMS = {
     TrainingType.TACTICAL: "Échauffement dynamique (15 min)\nJeu de position 8 c. 8 + 3 (20 min)\nTransitions défense-attaque sur demi-terrain (25 min)\nRetour au calme et étirements (10 min)",
     TrainingType.PHYSICAL: "Activation et gammes athlétiques (15 min)\nRépétitions de sprints 6 × 30 m (15 min)\nCircuit puissance-pliométrie (20 min)\nJeu réduit à haute intensité 4 c. 4 (15 min)",
@@ -346,7 +348,11 @@ def _attendance(rng: random.Random, session: TrainingSession, roster: list[Playe
 def seed(reset: bool = False) -> str:
     rng = random.Random(SEED)
     today = date.today()
+    # --reset supprime des donnees : interdit sur la base principale sans autorisation explicite.
+    bypass_guard = require_destructive_authorization(get_settings().database_url, "seed_demo_data --reset") if reset else False
     with SessionLocal() as db:
+        if bypass_guard:
+            db.execute(text("SELECT set_config(:key, :value, true)"), {"key": GUARD_SETTING, "value": GUARD_VALUE})
         if _demo_exists(db):
             if not reset:
                 counts = _seed_player_space(db, today)
@@ -497,7 +503,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Donnees sportives de demonstration FootPerf AI")
     parser.add_argument("--reset", action="store_true", help="Remplace les donnees de demonstration existantes")
     args = parser.parse_args()
-    print(seed(reset=args.reset))
+    try:
+        print(seed(reset=args.reset))
+    except UnsafeDatabaseError as exc:
+        raise SystemExit(str(exc)) from None
     return 0
 
 

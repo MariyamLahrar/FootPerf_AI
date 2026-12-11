@@ -12,5 +12,7 @@ def health() -> dict:
     return {
         "status": "ok" if db_ok else "degraded",
         "app": get_settings().app_name,
+        # Permet aux scripts de test de verifier qu'ils visent l'instance de test.
+        "environment": get_settings().environment,
         "database": "up" if db_ok else "down",
     }

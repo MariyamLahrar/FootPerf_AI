@@ -1,12 +1,22 @@
-r"""Test de fumee de l API reelle (PostgreSQL + JWT + roles).
+r"""Test de fumee de l API de TEST (PostgreSQL footperf_ai_test + JWT + roles).
 
-Pre-requis : API lancee sur 127.0.0.1:8000 et comptes de demonstration crees.
+Pre-requis : instance backend de test lancee sur 127.0.0.1:8001 (scripts/test-env/start-test-backend.ps1)
+et comptes de demonstration de la base de test (backend/.env.test.demo).
 Usage (depuis la racine) : .venv\Scripts\python.exe scripts\smoke_api.py
+
+Garde-fou : le script refuse de s executer si l API ciblee n est pas une instance de test
+(GET /api/health doit repondre environment=test ; une telle instance refuse elle-meme de demarrer
+sur la base principale). Il ne lit jamais backend/.env.demo (comptes de la base principale).
 """
-import json, time, urllib.request, urllib.error
+import json, os, sys, time, urllib.request, urllib.error
 from pathlib import Path
-creds = dict(l.split("=",1) for l in (Path(__file__).resolve().parents[1] / "backend" / ".env.demo").read_text().splitlines() if "=" in l and not l.startswith("#"))
-B="http://127.0.0.1:8000/api"
+ROOT = Path(__file__).resolve().parents[1]
+CREDS_FILE = ROOT / "backend" / ".env.test.demo"
+B = os.environ.get("SMOKE_API_URL", "http://127.0.0.1:8001/api")
+FRONT_ORIGIN = "http://127.0.0.1:5174"
+if not CREDS_FILE.exists():
+    sys.exit("Refus : backend/.env.test.demo absent (initialiser la base de test, voir docs/database-safety.md).")
+creds = dict(l.split("=",1) for l in CREDS_FILE.read_text(encoding="utf-8").splitlines() if "=" in l and not l.startswith("#"))
 def req(method, path, body=None, token=None, headers=None):
     h={"Content-Type":"application/json", **(headers or {})}
     if token: h["Authorization"]=f"Bearer {token}"
@@ -14,15 +24,21 @@ def req(method, path, body=None, token=None, headers=None):
     try:
         with urllib.request.urlopen(r, timeout=10) as resp: return resp.status, dict(resp.headers), resp.read()
     except urllib.error.HTTPError as e: return e.code, dict(e.headers), e.read()
+health = None
 for _ in range(30):
     try:
-        if req("GET","/health")[0]==200: break
+        status, _, body = req("GET","/health")
+        if status==200: health=json.loads(body); break
     except Exception: time.sleep(1)
+if not health or health.get("environment")!="test":
+    sys.exit(f"Refus : {B} n est pas une instance de TEST (environment={health and health.get('environment')}). "
+             "Les tests ne doivent jamais viser la base principale.")
+print(f"Cible verifiee : {B} (environment=test, base footperf_ai_test)")
 results=[]
 def check(name, cond): results.append((name, cond)); print(("PASS " if cond else "FAIL ")+name)
 check("health", req("GET","/health")[0]==200)
-s,h,_=req("OPTIONS","/auth/login",headers={"Origin":"http://127.0.0.1:5173","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"content-type"})
-check("CORS preflight 127.0.0.1:5173", s==200 and h.get("access-control-allow-origin")=="http://127.0.0.1:5173")
+s,h,_=req("OPTIONS","/auth/login",headers={"Origin":FRONT_ORIGIN,"Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"content-type"})
+check(f"CORS preflight {FRONT_ORIGIN}", s==200 and h.get("access-control-allow-origin")==FRONT_ORIGIN)
 check("me sans jeton -> 401", req("GET","/auth/me")[0]==401)
 check("jeton invalide -> 401", req("GET","/auth/me",token="x.y.z")[0]==401)
 check("mauvais mot de passe -> 401", req("POST","/auth/login",{"email":creds["ADMIN_EMAIL"],"password":"WrongPassword-1"})[0]==401)

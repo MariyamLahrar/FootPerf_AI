@@ -1,13 +1,26 @@
-// Test de bout en bout de l interface (Edge headless + Chrome DevTools Protocol).
-// Pre-requis : API sur 127.0.0.1:8000, frontend sur 127.0.0.1:5173, comptes de demonstration.
-// Usage (depuis la racine) : node scripts/smoke_ui.mjs [backend/.env.demo] [dossier-captures]
+// Test de bout en bout de l interface (Edge headless + Chrome DevTools Protocol), environnement de TEST.
+// Pre-requis : API de test sur 127.0.0.1:8001 et frontend de test sur 127.0.0.1:5174
+// (scripts/test-env/start-test-backend.ps1 et start-test-frontend.ps1), base footperf_ai_test.
+// Usage (depuis la racine) : node scripts/smoke_ui.mjs [dossier-captures]
+// Garde-fous : refus si l API n est pas une instance de test (health.environment = "test"),
+// identifiants lus uniquement dans backend/.env.test.demo, et echec si le navigateur envoie
+// la moindre requete a une autre API que celle de test.
 import { spawn } from "node:child_process";
-import { readFileSync, mkdtempSync } from "node:fs";
+import { readFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const credsPath = process.argv[2] ?? "backend/.env.demo";
-const shotDir = process.argv[3] ?? mkdtempSync(join(tmpdir(), "footperf-shots-"));
+const API = process.env.SMOKE_API_URL || "http://127.0.0.1:8001/api";
+const credsPath = "backend/.env.test.demo";
+const shotDir = process.argv[2] ?? mkdtempSync(join(tmpdir(), "footperf-shots-"));
+if (!existsSync(credsPath)) { console.error("Refus : backend/.env.test.demo absent (initialiser la base de test)."); process.exit(2); }
+let health = null;
+try { health = await (await fetch(`${API}/health`)).json(); } catch { /* instance absente */ }
+if (health?.environment !== "test") {
+  console.error(`Refus : ${API} n est pas une instance de TEST (environment=${health?.environment}). Les tests ne visent jamais la base principale.`);
+  process.exit(2);
+}
+console.log(`Cible verifiee : ${API} (environment=test, base footperf_ai_test)`);
 const creds = Object.fromEntries(readFileSync(credsPath, "utf8").split(/\r?\n/).filter(l => l.includes("=") && !l.startsWith("#")).map(l => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--remote-debugging-port=9333", "--window-size=1440,900", `--user-data-dir=${mkdtempSync(join(tmpdir(), "edge-e2e-"))}`, "about:blank"], { stdio: "ignore" });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -15,15 +28,18 @@ let target;
 for (let i = 0; i < 40 && !target; i++) { try { target = (await (await fetch("http://127.0.0.1:9333/json")).json()).find(t => t.type === "page"); } catch { await sleep(250); } }
 const ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pending = new Map();
-ws.onmessage = e => { const m = JSON.parse(e.data); if (pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } };
+// Toutes les requetes du navigateur sont relevees : aucune ne doit viser une autre API que celle de test.
+const apiRequests = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method === "Network.requestWillBeSent") apiRequests.push(m.params.request.url); if (pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async expr => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 const waitFor = async (expr, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await ev(expr)) return true; await sleep(200); } return false; };
 const go = async url => { await send("Page.navigate", { url }); await sleep(400); };
 const shot = async name => { const r = await send("Page.captureScreenshot", { format: "png" }); (await import("node:fs")).writeFileSync(join(shotDir, name), Buffer.from(r.result.data, "base64")); };
 await send("Page.enable");
+await send("Network.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-const B = "http://127.0.0.1:5173"; let pass = 0, total = 0;
+const B = "http://127.0.0.1:5174"; let pass = 0, total = 0;
 const nav = async path => ev(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 const clickText = async (selector, text) => ev(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.innerText.includes(${JSON.stringify(text)})); if (el) el.click(); return !!el; })()`);
 const setValue = (selector, value) => ev(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${JSON.stringify(String(value))}); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return true; })()`);
@@ -226,6 +242,10 @@ await waitFor(`location.pathname === "/login"`);
 
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
 await go(`${B}/login`); await sleep(800); await shot("login-mobile.png");
+const apiCalls = apiRequests.filter(u => u.includes("/api/"));
+const foreign = apiCalls.filter(u => !u.startsWith(API));
+check(`navigateur : ${apiCalls.length} requetes API, toutes vers l API de test (8001)`, apiCalls.length > 0 && foreign.length === 0);
+if (foreign.length) console.log("Requetes hors environnement de test :", [...new Set(foreign)].slice(0, 5));
 console.log(`\n${pass}/${total} verifications UI reussies`);
 ws.close(); edge.kill();
 process.exit(pass === total ? 0 : 1);

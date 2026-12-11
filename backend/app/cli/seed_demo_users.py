@@ -5,7 +5,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.auth.security import hash_password
-from app.core.config import BACKEND_DIR
+from app.core.config import BACKEND_DIR, get_settings
 from app.core.database import SessionLocal
 from app.models.user import User, UserRole
 
@@ -14,13 +14,14 @@ DEMO_ACCOUNTS = {
     UserRole.STAFF: "staff@footperf.example.com",
     UserRole.PLAYER: "player@footperf.example.com",
 }
-CREDENTIALS_FILE = BACKEND_DIR / ".env.demo"
+# backend/.env.demo (base principale) ou backend/.env.test.demo (base de test), ignores par Git.
+CREDENTIALS_FILE = BACKEND_DIR / get_settings().demo_credentials_file
 
 
 def main() -> int:
     if CREDENTIALS_FILE.exists():
         raise SystemExit(
-            "backend/.env.demo existe deja; les identifiants precedents sont preserves."
+            f"backend/{CREDENTIALS_FILE.name} existe deja; les identifiants precedents sont preserves."
         )
 
     with SessionLocal() as db:
@@ -56,7 +57,7 @@ def main() -> int:
         )
     CREDENTIALS_FILE.write_text("\n".join(credential_lines) + "\n", encoding="utf-8")
     print(f"{len(new_accounts)} compte(s) cree(s).")
-    print("Les mots de passe aleatoires sont enregistres dans backend/.env.demo, ignore par Git.")
+    print(f"Les mots de passe aleatoires sont enregistres dans backend/{CREDENTIALS_FILE.name}, ignore par Git.")
     return 0
 
 
