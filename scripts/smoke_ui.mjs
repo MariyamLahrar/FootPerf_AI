@@ -51,7 +51,7 @@ async function login(prefix) {
 }
 let playerName = "";
 async function playerSpace() {
-  check("player: en-tete personnalise (bienvenue + nom)", await waitFor(`document.querySelector(".player-hero-greeting")?.innerText.includes("Bon") && !!document.querySelector(".player-hero-card h1")`));
+  check("player: en-tete personnalise (bienvenue + nom)", await waitFor(`document.querySelector(".player-hero-greeting")?.innerText.toLowerCase().includes("bon") && !!document.querySelector(".player-hero-card h1")`));
   playerName = await ev(`document.querySelector(".player-hero-card h1").innerText`);
   check("player: KPI du tableau de bord", await waitFor(`document.querySelectorAll(".player-kpis .kpi-card").length >= 6`));
   check("player: graphiques ECharts du tableau de bord (dont radar)", await waitFor(`document.querySelectorAll(".chart-card canvas").length >= 5`, 20000));
@@ -297,7 +297,7 @@ for (const role of ["admin", "staff", "player"]) {
   }
   if (role === "admin") check("admin: 8 KPI PostgreSQL affiches", await waitFor(`document.querySelectorAll(".kpi-value").length === 8 && document.querySelector(".kpi-value").innerText !== "0"`));
   if (role === "admin") check("admin: 5 graphiques ECharts rendus", await waitFor(`document.querySelectorAll(".chart-card canvas").length >= 5`, 20000));
-  if (role === "admin") check("admin: activite recente et prochains evenements", await waitFor(`document.querySelectorAll(".activity-list li").length > 0 && document.querySelectorAll(".event-list li").length > 0`));
+  if (role === "admin") check("admin: activite recente et prochains evenements", await waitFor(`document.querySelectorAll(".activity-list li").length > 0 && document.querySelectorAll(".event-list li, .dash-list li").length > 0`));
   await sleep(600); await shot(`${role}-dashboard.png`);
   for (const other of ["admin", "staff", "player"].filter(r => r !== role)) {
     await ev(`history.pushState({}, "", "/${other}"); dispatchEvent(new PopStateEvent("popstate"))`);

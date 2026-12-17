@@ -337,6 +337,26 @@ def test_dashboard_kpis_charts_and_filters(api, admin):
     assert future["matches"] == 1
 
 
+def test_dashboard_control_centre_aggregates(api, admin):
+    """Agregats du centre de pilotage ADMIN : comptes, activite mensuelle, connexions, points d'attention."""
+    team = _team(api, admin)
+    _player(api, admin, number=7)  # joueur sans equipe -> point d'attention
+    _played_match(api, admin, team["id"])
+    login(api, "staff")
+
+    dashboard = api.get("/api/dashboard/admin", headers=admin).json()
+    accounts = {row["role"]: row["value"] for row in dashboard["charts"]["accounts"]}
+    assert accounts == {"admin": 1, "staff": 1, "player": 1}
+    monthly = dashboard["charts"]["monthly"]
+    assert sum(row["matches"] for row in monthly) == 1 and all(len(row["month"]) == 7 for row in monthly)
+    logins = {row["email"] for row in dashboard["recent_logins"]}
+    assert {"admin@example.com", "staff@example.com"} <= logins
+    assert all("hashed_password" not in row for row in dashboard["recent_logins"])
+    titles = [item["title"] for item in dashboard["attention"]]
+    assert "1 joueur(s) sans équipe" in titles
+    assert any("sans staff" in title for title in titles)
+
+
 def test_reports_csv_and_pdf(api, admin):
     team = _team(api, admin, name="Équipe Réserve")
     player = _player(api, admin, team_id=team["id"], number=10)

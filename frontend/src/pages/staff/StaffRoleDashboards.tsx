@@ -344,6 +344,9 @@ export function PhysicalDashboard({ data, filters }: { data: OverviewData; filte
   const weekly = l?.weekly ?? data.load?.weekly ?? [];
   // Semaines completes uniquement (la semaine en cours est partielle).
   const lastWeeks = weekly.filter((w) => w.sessions > 0 && new Date(w.week).getTime() + 7 * DAY_MS <= Date.now());
+  // Variation relative (la KPI est une moyenne par joueur, les semaines sont des totaux d'equipe).
+  const prevWeek = lastWeeks.length >= 2 ? lastWeeks[lastWeeks.length - 2].load : 0;
+  const weekDelta = prevWeek > 0 ? Math.round(((lastWeeks[lastWeeks.length - 1].load - prevWeek) / prevWeek) * 100) : null;
   const fastest = l ? [...l.players].filter((p) => p.max_speed_kmh !== null).sort((a, b) => (b.max_speed_kmh ?? 0) - (a.max_speed_kmh ?? 0))[0] : undefined;
   const ranking = useMemo(
     () => (l ? [...l.players].filter((p) => p[metric] !== null).sort((a, b) => (b[metric] as number) - (a[metric] as number)).slice(0, 12) : []),
@@ -370,7 +373,7 @@ export function PhysicalDashboard({ data, filters }: { data: OverviewData; filte
           icon={Gauge}
           tone="green"
           trend={weekly.map((w) => w.load || null)}
-          delta={lastWeeks.length >= 2 ? { value: diff(lastWeeks[lastWeeks.length - 1].load, lastWeeks[lastWeeks.length - 2].load, 0), label: "dernière sem. complète vs précédente", digits: 0 } : undefined}
+          delta={weekDelta !== null ? { value: weekDelta, suffix: " %", label: "charge équipe, dernière sem. complète vs précédente", digits: 0 } : undefined}
           footnote={`${l?.summary.sessions ?? data.load?.summary.sessions ?? 0} séance(s) sur la période`}
           hint="Charge sRPE (RPE × minutes) cumulée par semaine pour l’effectif suivi."
           to="/staff/charge"

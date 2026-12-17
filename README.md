@@ -190,6 +190,30 @@ les trois espaces lisent les mêmes tables.
 
 Toute URL d’un autre espace redirige vers l’espace du rôle. L’inscription publique est désactivée.
 
+## Interface (UI/UX, étape 5)
+
+- **Thème clair / sombre** : bouton dans la barre supérieure et dans le menu du profil,
+  mémorisé dans le navigateur (`footperf.theme`) ; les graphiques ECharts suivent le thème.
+  Jetons de couleur dans `frontend/src/theme.css` (marine `#0F172A`, émeraude `#10B981`).
+- **Sidebar** : mode compact (icônes + infobulles) ou étendu, catégories repliables,
+  préférences mémorisées par rôle, déconnexion accessible ; seuls les modules autorisés
+  apparaissent (règles inchangées).
+- **Barre supérieure** : fil d’Ariane, recherche contextuelle `Ctrl+K` (modules autorisés,
+  joueurs et équipes accessibles au compte), notifications, menu du profil, indicateur d’état
+  réellement vérifié par `GET /api/health` (API + base) toutes les 60 s.
+- **Tableaux de bord** : ADMIN (centre de pilotage), PLAYER (espace athlète) et un tableau par
+  profil STAFF (entraîneur, préparateur physique, analyste, médical). Les filtres (équipe,
+  saison, période) relancent réellement les requêtes ; aucune variation ni donnée fictive, une
+  valeur absente s’affiche « — ».
+- **Composants** : `components/charts` (ligne, aire, barres, anneau, radar, nuage de points,
+  comparaison, sparkline ; états chargement / vide, export PNG), `components/dashboard/Dash.tsx`,
+  `KpiCard` (unité, info-bulle, tendance, variation réelle).
+- **Coach Assistant** : panneau de conversation préparé (suggestions par profil, emplacement de
+  visualisation), explicitement non connecté tant que le bloc IA n’est pas développé.
+- **Captures** : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (environnement de
+  test uniquement ; variables `ONLY`, `SIZES=small|responsive`, `PAGES`). Captures avant/après
+  dans `docs/captures/phase5/`.
+
 ## Sauvegardes et sécurité des données
 
 Git ne sauvegarde **pas** les données PostgreSQL. Procédures complètes, protections et limites :
@@ -221,7 +245,7 @@ dans `backend/.env.test.demo`).
 .\scripts\test-env\run-tests.ps1             # terminal 3 : pytest + smoke API + smoke UI + contrôle de la base principale
 ```
 
-- `pytest` (depuis `backend/`) — 83 tests : authentification, sessions, utilisateurs, modules
+- `pytest` (depuis `backend/`) — 84 tests : authentification, sessions, utilisateurs, modules
   ADMIN, espace PLAYER, espace STAFF (16 tests : matrice, isolation par équipe, confidentialité
   médicale, import GPS, rapports…) et 15 tests des protections de la base. Les tests d’intégration
   tournent dans un schéma `pytest_footperf` de `footperf_ai_test`, vidé à chaque test.

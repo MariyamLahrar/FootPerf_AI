@@ -62,7 +62,7 @@ for role in ("admin","staff","player"):
 t=tokens["admin"]
 J=lambda r: json.loads(r[2])
 d=J(req("GET","/dashboard/admin",token=t)); print("   KPI admin:", d["kpis"])
-check("dashboard: 5 graphiques", set(d["charts"])=={"positions","teams","results","availability","training_load"})
+check("dashboard: 5 graphiques", {"positions","teams","results","availability","training_load"} <= set(d["charts"]))
 teams=J(req("GET","/teams",token=t))
 check("equipes de demonstration presentes", sum(x["is_demo"] for x in teams)>=2)
 demo=next(x for x in teams if x["is_demo"])
@@ -124,7 +124,7 @@ check("player: echelle hors bornes -> 422", req("PUT","/player/me/wellness/today
 w2=J(req("GET","/player/me/wellness",token=ptok["PLAYER2"]))
 check("player2: ne voit pas les reponses du joueur 1", all(e["id"]!=json.loads(b)["entry"]["id"] for e in w2["entries"]))
 n=J(req("GET","/player/me/notifications",token=ptok["PLAYER"]))
-keys=[(x["kind"],x["title"],x["body"]) for x in n["items"]]
+keys=[(x["kind"],x["title"],x["body"],x["created_at"][:10]) for x in n["items"]]  # rappels quotidiens : un par jour
 check("player: notifications sans doublon", len(keys)==len(set(keys)))
 if n["items"]:
     check("player2: notification du joueur 1 -> 404", req("POST",f"/player/me/notifications/{n['items'][0]['id']}/read",token=ptok["PLAYER2"])[0]==404)
@@ -197,7 +197,7 @@ check("analyste: rapport de charge refuse (403)", req("GET","/staff-space/report
 s,_,b=req("GET","/staff-space/reports/load?format=pdf",token=phys)
 check("prepa: rapport de charge PDF", s==200 and b[:5]==b"%PDF-")
 n1=J(req("GET","/staff-space/notifications",token=coach)); n2=J(req("GET","/staff-space/notifications",token=coach))
-check("coach: notifications sans doublon (2 synchronisations)", n1["total"]==n2["total"] and len({(x["kind"],x["title"],x["body"]) for x in n2["items"]})==n2["total"])
+check("coach: notifications sans doublon (2 synchronisations)", n1["total"]==n2["total"] and len({(x["kind"],x["title"],x["body"],x["created_at"][:10]) for x in n2["items"]})==n2["total"])
 if n2["items"]:
     check("medical: notification d'un autre membre -> 404", req("POST",f"/staff-space/notifications/{n2['items'][0]['id']}/read",token=medic)[0]==404)
 ok=sum(c for _,c in results); print()

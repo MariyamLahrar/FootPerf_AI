@@ -77,13 +77,13 @@ du tableau de bord ADMIN (`/api/dashboard/admin`).
 | Sidebar compacte/repliable, barre supérieure (Ariane, recherche, état système, thème) | Terminé |
 | Dashboard ADMIN | Terminé |
 | Dashboard PLAYER | Terminé |
-| Dashboards STAFF (entraîneur, préparateur, analyste, médical) | En cours |
-| Harmonisation des pages secondaires | À faire |
+| Dashboards STAFF (entraîneur, préparateur, analyste, médical) | Terminé |
+| Harmonisation des pages secondaires (jetons, thème sombre, responsive) | Terminé |
 | Coach Assistant (interface préparée, non connecté) | Terminé |
-| Tests (pytest, smoke API/UI, build), captures « après » | À faire |
+| Tests (pytest, smoke API/UI, build), captures « après » (`docs/captures/phase5/apres`) | Terminé |
 
 Reprise : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (API 8001 + front 5174,
-variables `ONLY=admin,player` et `SIZES=small` facultatives).
+variables `ONLY=admin,player`, `SIZES=small|responsive` et `PAGES=a,b` facultatives).
 
 ## Journal
 
@@ -170,8 +170,24 @@ variables `ONLY=admin,player` et `SIZES=small` facultatives).
   additif (3 comptes STAFF, 2 dossiers fictifs, 7 compositions, 20 listes d'exercices ; aucune
   ligne perdue, équipe « st » et lignes de test PLAYER conservées).
 
+- **17/12/2026 — Étape 5 : UI/UX et dashboards (branche `feature/ui-ux-enhancement`)** :
+  design system clair/sombre (`theme.css`, `lib/theme.tsx`), sidebar compacte/repliable mémorisée,
+  barre supérieure (fil d'Ariane, recherche `Ctrl+K`, état système vérifié par `/api/health`,
+  bascule de thème), bibliothèque de graphiques ECharts (`components/charts`), KPI enrichis
+  (unité, info-bulle, tendance, variation réelle uniquement), dashboards ADMIN, PLAYER et quatre
+  dashboards STAFF par profil, Coach Assistant (interface seule, non connecté). Aucune migration ;
+  seul ajout backend : agrégats en lecture seule de `/api/dashboard/admin` (comptes par rôle,
+  activité mensuelle, dernières connexions, points d'attention). Résultats sur l'environnement de
+  test : pytest 84/84, `smoke_api.py` 214/214, `smoke_ui.mjs` 224/224, `npm run build` réussi,
+  base principale inchangée (contrôle avant/après de `run-tests.ps1`). Contrôles de smoke ajustés :
+  nouvelles classes du dashboard, salutation en capitales, unicité des rappels quotidiens par jour
+  (clé `wellness:<date>` déjà par jour côté serveur).
+
 ## Reste à faire
 
+- UI : fusion de la branche `feature/ui-ux-enhancement` dans `main` (non faite) ; chunk ECharts
+  de 690 Ko (chargé à la demande, découpage plus fin possible) ; notifications ADMIN dans la
+  cloche ; heatmaps / positionnement impossibles sans données de tracking.
 - Espace STAFF : seuils physiques individualisés validés par le préparateur (pour noter les
   dimensions « Physique » et « Charge physiologique »), import GPS multi-séances, export PDF
   avec graphiques avancés.
