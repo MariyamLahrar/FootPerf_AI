@@ -288,7 +288,7 @@ for (const role of ["admin", "staff", "player"]) {
     set(document.querySelector("#email"), ${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`])});
     set(document.querySelector("#password"), ${JSON.stringify(creds[`${role.toUpperCase()}_PASSWORD`])});
     document.querySelector(".login-submit").click(); })()`);
-  check(`${role}: redirection automatique vers /${role}`, await waitFor(`location.pathname === "/${role}" && !!document.querySelector(".page-heading-row h1, .player-hero-card h1, .staff-welcome h1")`, 15000));
+  check(`${role}: redirection automatique vers /${role}`, await waitFor(`location.pathname === "/${role}" && !!document.querySelector(".page-heading-row h1, .player-hero-card h1, .staff-welcome h1, .dash-hero h1")`, 15000));
   if (role === "admin") check(`${role}: email reel affiche`, await waitFor(`document.body.innerText.includes(${JSON.stringify(creds[`${role.toUpperCase()}_EMAIL`].split("@")[0])})`));
   if (role === "staff") {
     await ev(`document.querySelector(".profile-trigger").click()`);

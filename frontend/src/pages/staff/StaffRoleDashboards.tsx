@@ -49,7 +49,7 @@ import { AreaChart, BarChart, Chart, DonutChart, LineChart, RadarChart, ScatterC
 import { diff, FormStrip, mean, Panel, PanelLink, QuickActions, Segmented, sum, type QuickAction } from "../../components/dashboard/Dash";
 import { shortDay } from "../../components/player/charts";
 import { dash, Pitch, positionText, StaffAvailabilityBadge, type PitchPlayer } from "../../components/staff/StaffUI";
-import { Badge } from "../../components/ui/Badge";
+import { Badge, ResultPill } from "../../components/ui/Badge";
 import { axisStyle, tooltipStyle } from "../../components/ui/Chart";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { KpiCard } from "../../components/ui/KpiCard";
@@ -199,6 +199,22 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
               ],
             }}
           />
+          {results.length > 0 && (
+            <ul className="result-list dash-list results-recent">
+              {results.slice(-5).reverse().map((r) => (
+                <li key={r.match_id}>
+                  <ResultPill result={r.result} />
+                  <Link to={`/staff/matchs/${r.match_id}`} className="dash-row">
+                    <span className="dash-row-copy">
+                      <strong>{stripFictif(r.opponent)}</strong>
+                      <small>{formatDate(r.date)}{r.team_name ? ` · ${r.team_name}` : ""}</small>
+                    </span>
+                  </Link>
+                  <strong>{r.goals_for}-{r.goals_against}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
 
         <Panel span={4} icon={Medal} title="Victoires, nuls, défaites" subtitle="Répartition des résultats" className="chart-card">

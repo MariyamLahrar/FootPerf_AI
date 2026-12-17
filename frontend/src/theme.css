@@ -556,3 +556,20 @@ body { background: var(--bg); color: var(--text-1); }
 .dash-list > li { min-width: 0; }
 .dash-panel-body { min-width: 0; }
 .dash-pitch .pitch { max-width: 300px; }
+.breadcrumb a, .breadcrumb span, .breadcrumb strong { white-space: nowrap; }
+.breadcrumb strong { min-width: 0; }
+@media (max-width: 1500px) {
+  .topbar-search { width: 210px; }
+}
+@media (max-width: 1280px) {
+  .breadcrumb > span:not(:last-child) { display: none; }
+}
+
+/* En-tetes de panneaux : retour a la ligne des actions sur petits ecrans */
+.panel-heading { gap: 10px; }
+@media (max-width: 560px) {
+  .dash-panel-head, .panel-heading { flex-wrap: wrap; }
+  .dash-panel-actions { justify-content: flex-start; width: 100%; }
+  .dash-panel-actions .segmented { max-width: 100%; overflow-x: auto; }
+}
+.results-recent { margin-top: 12px; border-top: 1px solid var(--line-soft); padding-top: 6px; }

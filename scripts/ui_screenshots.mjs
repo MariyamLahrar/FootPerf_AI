@@ -35,7 +35,7 @@ await send("Page.enable");
 await send("Network.enable");
 
 const accounts = [["admin", "ADMIN"], ["player", "PLAYER"], ["coach", "STAFF"], ["prepa", "STAFF_PHYSICAL"], ["analyste", "STAFF_ANALYST"], ["medical", "STAFF_MEDICAL"]];
-const sizes = process.env.SIZES === "small" ? [[1366, 768]] : [[1366, 768], [1920, 1080]];
+const sizes = process.env.SIZES === "small" ? [[1366, 768]] : process.env.SIZES === "responsive" ? [[390, 844], [820, 1180]] : [[1366, 768], [1920, 1080]];
 const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
 const themes = themeArg === "both" ? ["light", "dark"] : [themeArg];
 
@@ -63,6 +63,15 @@ for (const theme of themes) {
     await waitFor(`document.querySelectorAll("canvas").length > 0 || !!document.querySelector(".empty-state")`, 20000);
     await sleep(2500);
     for (const [w, h] of sizes) await shot(`${slug}-${w}x${h}${themes.length > 1 || theme === "dark" ? `-${theme}` : ""}.png`, w, h);
+    // Pages secondaires facultatives : PAGES=equipes,joueurs (relatives a l'espace du role).
+    for (const page of (process.env.PAGES ? process.env.PAGES.split(",") : [])) {
+      const role = slug === "admin" ? "admin" : slug === "player" ? "player" : "staff";
+      await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+      await ev(`history.pushState({}, "", "/${role}/${page}"); dispatchEvent(new PopStateEvent("popstate"))`);
+      await waitFor(`!!document.querySelector(".page-heading-row h1, .dash-hero h1") && !document.querySelector(".inline-loader")`, 15000);
+      await sleep(1800);
+      await shot(`${slug}-page-${page.replace(/\//g, "_")}-${theme}.png`, 1366, 768);
+    }
     await ev(`localStorage.clear(); sessionStorage.clear()`);
     await send("Network.clearBrowserCookies");
   }
