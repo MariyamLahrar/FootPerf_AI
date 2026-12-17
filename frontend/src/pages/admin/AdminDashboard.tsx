@@ -162,6 +162,7 @@ export function AdminDashboard() {
                   <BarChart
                     height={250}
                     exportName="footperf-activite-mensuelle"
+                    integer
                     zoom={monthly.rows.length > 8}
                     categories={monthly.rows.map((r) => monthLabel(r.month))}
                     series={[
@@ -179,7 +180,7 @@ export function AdminDashboard() {
                   <DonutChart height={240} centerLabel="joueurs" colors={["#10B981", "#0F172A", "#3B82F6", "#F59E0B"]} items={data.charts.positions} emptyLabel="Ajoutez des joueurs pour voir la répartition." />
                 </Panel>
                 <Panel span={4} icon={UsersRound} title="Joueurs par équipe" subtitle="Effectifs actifs" className="chart-card">
-                  <BarChart height={240} horizontal categories={data.charts.teams.map((t) => t.label)} series={[{ name: "Joueurs", data: data.charts.teams.map((t) => t.value) }]} emptyLabel="Créez une équipe pour voir ses effectifs." />
+                  <BarChart height={240} horizontal integer categories={data.charts.teams.map((t) => t.label)} series={[{ name: "Joueurs", data: data.charts.teams.map((t) => t.value) }]} emptyLabel="Créez une équipe pour voir ses effectifs." />
                 </Panel>
                 <Panel span={4} icon={ShieldCheck} title="Disponibilité sportive" subtitle="État de l’effectif aujourd’hui (motif médical non détaillé)" className="chart-card">
                   <DonutChart height={240} centerLabel="joueurs" colors={["#10B981", "#EF4444", "#F59E0B", "#3B82F6", "#8B5CF6", "#64748B"]} items={data.charts.availability} emptyLabel="Aucun joueur actif." />

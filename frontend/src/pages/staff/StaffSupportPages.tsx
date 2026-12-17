@@ -153,7 +153,7 @@ function AssistantContent() {
       <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
         {data && (
           <div className="staff-stack">
-            <section className="panel-card staff-welcome">
+            <section className="panel-card assistant-banner">
               <span className="coach-icon"><Bot size={20} /></span>
               <div>
                 <h1>Assistant non connecté</h1>

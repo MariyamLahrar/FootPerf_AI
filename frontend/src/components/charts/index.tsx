@@ -36,9 +36,9 @@ const clickHandler = (onClick?: (index: number, name: string) => void) =>
   onClick ? { click: (p: unknown) => { const e = p as { dataIndex: number; name: string }; onClick(e.dataIndex, e.name); } } : undefined;
 
 /** Courbes / barres sur un axe de categories, avec zoom optionnel (molette + curseur). */
-export function cartesianOption(categories: string[], series: SeriesSpec[], opts: { unit?: string; secondAxis?: boolean; zoom?: boolean; yMax?: number; yMin?: number; horizontal?: boolean; stacked?: boolean } = {}): EChartsOption {
+export function cartesianOption(categories: string[], series: SeriesSpec[], opts: { unit?: string; secondAxis?: boolean; zoom?: boolean; yMax?: number; yMin?: number; horizontal?: boolean; stacked?: boolean; integer?: boolean } = {}): EChartsOption {
   const valueAxis = [
-    { type: "value" as const, min: opts.yMin, max: opts.yMax, ...axisStyle, axisLabel: { ...axisStyle.axisLabel, formatter: `{value}${opts.unit ?? ""}` } },
+    { type: "value" as const, min: opts.yMin, max: opts.yMax, minInterval: opts.integer ? 1 : undefined, ...axisStyle, axisLabel: { ...axisStyle.axisLabel, formatter: `{value}${opts.unit ?? ""}` } },
     ...(opts.secondAxis ? [{ type: "value" as const, ...axisStyle, splitLine: { show: false } }] : []),
   ];
   const categoryAxis = { type: "category" as const, data: categories, ...axisStyle, splitLine: { show: false }, axisLabel: { ...axisStyle.axisLabel, hideOverlap: true } };
@@ -93,7 +93,7 @@ export function AreaChart(props: Common & { categories: string[]; series: Series
   return <LineChart {...props} series={props.series.map((s) => ({ area: s.type !== "bar", ...s }))} />;
 }
 
-export function BarChart({ categories, series, horizontal, stacked, zoom, ...common }: Common & { categories: string[]; series: SeriesSpec[]; horizontal?: boolean; stacked?: boolean; zoom?: boolean }) {
+export function BarChart({ categories, series, horizontal, stacked, zoom, integer, ...common }: Common & { categories: string[]; series: SeriesSpec[]; horizontal?: boolean; stacked?: boolean; zoom?: boolean; integer?: boolean }) {
   return (
     <Chart
       height={common.height ?? 260}
@@ -102,7 +102,7 @@ export function BarChart({ categories, series, horizontal, stacked, zoom, ...com
       empty={!categories.length || !hasData(series)}
       emptyLabel={common.emptyLabel}
       onEvents={clickHandler(common.onClick)}
-      option={cartesianOption(categories, series.map((s) => ({ type: "bar", ...s })), { unit: common.unit, horizontal, stacked, zoom })}
+      option={cartesianOption(categories, series.map((s) => ({ type: "bar", ...s })), { unit: common.unit, horizontal, stacked, zoom, integer })}
     />
   );
 }

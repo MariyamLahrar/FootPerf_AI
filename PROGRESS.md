@@ -65,6 +65,26 @@ Délai : 21 jours (début le 07/12/2026).
 | Profil, paramètres | Terminé | Terminé | smoke | Terminé |
 | Coach Assistant (périmètre préparé, sans IA) | Préparé | Terminé | pytest + smoke | Bloc IA |
 
+## Étape 5 — Amélioration UI/UX et dashboards (branche `feature/ui-ux-enhancement`)
+
+Phase principalement frontend, sans migration. Seul ajout backend : agrégats en lecture seule
+du tableau de bord ADMIN (`/api/dashboard/admin`).
+
+| Lot | Statut |
+|---|---|
+| Analyse de l'existant, captures « avant » (`docs/captures/phase5/avant`) | Terminé |
+| Design system : jetons clair/sombre (`theme.css`), KPI, bibliothèque de graphiques | Terminé |
+| Sidebar compacte/repliable, barre supérieure (Ariane, recherche, état système, thème) | Terminé |
+| Dashboard ADMIN | Terminé |
+| Dashboard PLAYER | Terminé |
+| Dashboards STAFF (entraîneur, préparateur, analyste, médical) | En cours |
+| Harmonisation des pages secondaires | À faire |
+| Coach Assistant (interface préparée, non connecté) | Terminé |
+| Tests (pytest, smoke API/UI, build), captures « après » | À faire |
+
+Reprise : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (API 8001 + front 5174,
+variables `ONLY=admin,player` et `SIZES=small` facultatives).
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
