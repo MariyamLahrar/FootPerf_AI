@@ -156,9 +156,9 @@ export function RadarChart({ indicators, series, max = 100, ...common }: Common 
         legend: series.length > 1 ? legend : undefined,
         radar: {
           indicator: kept.map((i) => ({ name: indicators[i], max })),
-          radius: "64%",
+          radius: "56%",
           center: ["50%", series.length > 1 ? "46%" : "52%"],
-          axisName: { color: "#334155", fontSize: 11 },
+          axisName: { color: "#334155", fontSize: 10, width: 90, overflow: "break" },
           splitLine: { lineStyle: { color: "#E2E8F0" } },
           splitArea: { areaStyle: { color: ["#F8FAFC", "#FFFFFF"] } },
           axisLine: { lineStyle: { color: "#E2E8F0" } },

@@ -35,7 +35,8 @@ await send("Page.enable");
 await send("Network.enable");
 
 const accounts = [["admin", "ADMIN"], ["player", "PLAYER"], ["coach", "STAFF"], ["prepa", "STAFF_PHYSICAL"], ["analyste", "STAFF_ANALYST"], ["medical", "STAFF_MEDICAL"]];
-const sizes = [[1366, 768], [1920, 1080]];
+const sizes = process.env.SIZES === "small" ? [[1366, 768]] : [[1366, 768], [1920, 1080]];
+const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
 const themes = themeArg === "both" ? ["light", "dark"] : [themeArg];
 
 async function shot(name, width, height) {
@@ -50,7 +51,7 @@ async function shot(name, width, height) {
 }
 
 for (const theme of themes) {
-  for (const [slug, prefix] of accounts) {
+  for (const [slug, prefix] of accounts.filter(([s]) => !only || only.includes(s))) {
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${B}/login` });
     await waitFor(`!!document.querySelector("#email")`);

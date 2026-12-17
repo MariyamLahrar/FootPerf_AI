@@ -144,6 +144,42 @@ def admin_dashboard(
         .limit(8)
     ).all()
 
+    # ------------------------------------------------------------ pilotage (lecture seule)
+    accounts = Counter(
+        role.value if hasattr(role, "value") else str(role)
+        for role in db.scalars(select(User.role).where(User.is_active.is_(True)))
+    )
+    monthly: dict[str, dict] = defaultdict(lambda: {"matches": 0, "trainings": 0})
+    for match in matches:
+        monthly[match.kickoff_at.strftime("%Y-%m")]["matches"] += 1
+    for session in trainings:
+        monthly[session.starts_at.strftime("%Y-%m")]["trainings"] += 1
+    logins = db.scalars(
+        select(User).where(User.last_login_at.is_not(None)).order_by(User.last_login_at.desc()).limit(6)
+    ).all()
+    # Points d'attention calcules sur les donnees reelles (aucune donnee medicale).
+    active_teams = list(db.scalars(select(Team).options(selectinload(Team.staff)).where(Team.status == "active")))
+    attention = []
+    unassigned = sum(1 for player in db.scalars(select(Player).where(Player.status == "active", Player.team_id.is_(None))))
+    if unassigned:
+        attention.append({"level": "attention", "title": f"{unassigned} joueur(s) sans équipe", "link": "/admin/joueurs"})
+    teams_without_staff = [team.name for team in active_teams if not [m for m in team.staff if m.status == "active"]]
+    if teams_without_staff:
+        attention.append({"level": "attention", "title": f"{len(teams_without_staff)} équipe(s) sans staff affecté", "detail": ", ".join(teams_without_staff[:3]), "link": "/admin/equipes"})
+    staff_without_account = db.scalar(
+        select(func.count(StaffMember.id)).where(StaffMember.status == "active", StaffMember.user_id.is_(None))
+    ) or 0
+    if staff_without_account:
+        attention.append({"level": "info", "title": f"{staff_without_account} membre(s) du staff sans compte", "link": "/admin/staff"})
+    inactive_accounts = db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0
+    if inactive_accounts:
+        attention.append({"level": "info", "title": f"{inactive_accounts} compte(s) désactivé(s)", "link": "/admin/utilisateurs"})
+    soon = [m for m in upcoming_matches if m.kickoff_at <= now + timedelta(days=7)]
+    if soon:
+        attention.append({"level": "info", "title": f"{len(soon)} match(s) dans les 7 prochains jours", "link": "/admin/matchs"})
+    if absences:
+        attention.append({"level": "attention", "title": f"{len(absences)} joueur(s) indisponible(s) aujourd'hui", "detail": "Motifs médicaux non détaillés", "link": "/admin/disponibilite"})
+
     seasons = sorted(
         set(db.scalars(select(Team.season).distinct())) | set(db.scalars(select(Match.season).distinct())),
         reverse=True,
@@ -170,7 +206,24 @@ def admin_dashboard(
             "availability": [{"label": "Disponibles", "value": available}]
             + [{"label": REASON_LABELS[reason], "value": count} for reason, count in reasons.most_common()],
             "training_load": load_series,
+            "accounts": [
+                {"role": role, "value": accounts.get(role, 0)} for role in ("admin", "staff", "player")
+            ],
+            "monthly": [
+                {"month": month, **values} for month, values in sorted(monthly.items())
+            ],
         },
+        "recent_logins": [
+            {
+                "id": account.id,
+                "name": " ".join(part for part in (account.first_name, account.last_name) if part) or account.email,
+                "email": account.email,
+                "role": account.role.value if hasattr(account.role, "value") else str(account.role),
+                "last_login_at": account.last_login_at,
+            }
+            for account in logins
+        ],
+        "attention": attention,
         "upcoming_matches": [match_read(match) for match in upcoming_matches],
         "upcoming_trainings": [training_read(session) for session in upcoming_trainings],
         "recent_activity": [

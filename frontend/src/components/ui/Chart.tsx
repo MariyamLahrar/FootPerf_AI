@@ -10,6 +10,7 @@ import {
   MarkLineComponent,
   RadarComponent,
   ToolboxComponent,
+  TitleComponent,
   TooltipComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
@@ -31,6 +32,7 @@ echarts.use([
   MarkAreaComponent,
   DataZoomComponent,
   ToolboxComponent,
+  TitleComponent,
   CanvasRenderer,
 ]);
 

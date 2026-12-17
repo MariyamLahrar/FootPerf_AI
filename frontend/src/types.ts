@@ -368,7 +368,11 @@ export interface AdminDashboardData {
     results: { date: string; opponent: string; team: string; goals_for: number; goals_against: number; result: MatchResult }[];
     availability: { label: string; value: number }[];
     training_load: { week: string; avg_player_load: number; sessions: number }[];
+    accounts: { role: UserRole; value: number }[];
+    monthly: { month: string; matches: number; trainings: number }[];
   };
+  recent_logins: { id: string; name: string; email: string; role: UserRole; last_login_at: string }[];
+  attention: { level: "attention" | "info"; title: string; detail?: string; link?: string }[];
   upcoming_matches: Match[];
   upcoming_trainings: Training[];
   recent_activity: {
