@@ -85,6 +85,21 @@ du tableau de bord ADMIN (`/api/dashboard/admin`).
 Reprise : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (API 8001 + front 5174,
 variables `ONLY=admin,player`, `SIZES=small|responsive` et `PAGES=a,b` facultatives).
 
+## Étape 6 — Recherche et préparation des datasets IA (branche `feature/datasets-ia`)
+
+Aucune migration, aucun accès à PostgreSQL, aucun modèle entraîné. Rapport :
+[`docs/datasets/recherche-datasets.md`](docs/datasets/recherche-datasets.md).
+
+| Lot | Statut |
+|---|---|
+| Recherche des sources (StatsBomb, Metrica, SkillCorner, SoccerNet, Kaggle, UCI, Zenodo, figshare, publications) | Terminé |
+| Vérification des licences, liens, tailles, MD5 ; profilage mesuré de 6 sources | Terminé |
+| Correspondance avec le schéma FootPerf et faisabilité des 8 fonctionnalités IA | Terminé |
+| Préparation des données (nettoyage, harmonisation des échelles, jeux d'entraînement) | À faire (suite du cahier des charges) |
+
+Reprise : `scripts\datasets\download_open_datasets.py` puis `scripts\datasets\profile_datasets.py`
+(données dans `data/raw/`, jamais versionnées : la licence StatsBomb interdit la redistribution).
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
