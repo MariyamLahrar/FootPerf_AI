@@ -1,0 +1,201 @@
+{
+ "generated_by": "scripts/datasets/export_ipg_references.py",
+ "sources": {
+  "wyscout": {
+   "name": "Wyscout soccer match event dataset / PlayeRank (Pappalardo et al., 2019)",
+   "licence": "CC BY 4.0",
+   "population": "Hommes, 5 championnats europeens 2017/18, joueurs >= 900 min",
+   "credit": "Pappalardo et al., Scientific Data 6:236 (2019)"
+  },
+  "skillcorner": {
+   "name": "SkillCorner Open Data, A-League 2024/25 (agregats physiques)",
+   "licence": "MIT",
+   "population": "Hommes, A-League 2024/25, lignes joueur x poste >= 3 matchs",
+   "credit": "SkillCorner Open Data"
+  }
+ },
+ "wyscout_roles": {
+  "DF": {
+   "n_players": 598,
+   "kpis": {
+    "pass_accuracy": {
+     "p10": 74.4,
+     "p25": 78.7,
+     "p50": 83.1,
+     "p75": 86.975,
+     "p90": 90.43
+    },
+    "passes_p90": {
+     "p10": 32.274,
+     "p25": 36.258,
+     "p50": 42.207,
+     "p75": 50.344,
+     "p90": 62.059
+    },
+    "dribbles_p90": {
+     "p10": 0.086,
+     "p25": 0.233,
+     "p50": 0.515,
+     "p75": 1.021,
+     "p90": 1.61
+    },
+    "shots_p90": {
+     "p10": 0.144,
+     "p25": 0.241,
+     "p50": 0.4,
+     "p75": 0.595,
+     "p90": 0.815
+    }
+   }
+  },
+  "FW": {
+   "n_players": 305,
+   "kpis": {
+    "pass_accuracy": {
+     "p10": 69.6,
+     "p25": 72.7,
+     "p50": 76.0,
+     "p75": 80.0,
+     "p90": 82.2
+    },
+    "passes_p90": {
+     "p10": 16.195,
+     "p25": 19.024,
+     "p50": 24.05,
+     "p75": 31.009,
+     "p90": 40.672
+    },
+    "dribbles_p90": {
+     "p10": 0.702,
+     "p25": 1.121,
+     "p50": 1.781,
+     "p75": 2.561,
+     "p90": 3.607
+    },
+    "shots_p90": {
+     "p10": 1.414,
+     "p25": 1.867,
+     "p50": 2.33,
+     "p75": 2.778,
+     "p90": 3.236
+    }
+   }
+  },
+  "MD": {
+   "n_players": 584,
+   "kpis": {
+    "pass_accuracy": {
+     "p10": 74.03,
+     "p25": 78.6,
+     "p50": 83.1,
+     "p75": 86.8,
+     "p90": 89.4
+    },
+    "passes_p90": {
+     "p10": 29.362,
+     "p25": 34.887,
+     "p50": 42.847,
+     "p75": 52.391,
+     "p90": 63.561
+    },
+    "dribbles_p90": {
+     "p10": 0.455,
+     "p25": 0.791,
+     "p50": 1.31,
+     "p75": 2.133,
+     "p90": 2.909
+    },
+    "shots_p90": {
+     "p10": 0.487,
+     "p25": 0.766,
+     "p50": 1.16,
+     "p75": 1.748,
+     "p90": 2.217
+    }
+   }
+  }
+ },
+ "skillcorner_psv99": {
+  "ST": {
+   "group": "Center Forward",
+   "n_rows": 46,
+   "p10": 26.46,
+   "p25": 27.66,
+   "p50": 28.32,
+   "p75": 29.3,
+   "p90": 30.3
+  },
+  "CB": {
+   "group": "Central Defender",
+   "n_rows": 55,
+   "p10": 26.94,
+   "p25": 27.48,
+   "p50": 28.13,
+   "p75": 28.78,
+   "p90": 29.28
+  },
+  "LB": {
+   "group": "Full Back",
+   "n_rows": 55,
+   "p10": 27.85,
+   "p25": 28.4,
+   "p50": 28.84,
+   "p75": 29.67,
+   "p90": 30.05
+  },
+  "RB": {
+   "group": "Full Back",
+   "n_rows": 55,
+   "p10": 27.85,
+   "p25": 28.4,
+   "p50": 28.84,
+   "p75": 29.67,
+   "p90": 30.05
+  },
+  "DM": {
+   "group": "Midfield",
+   "n_rows": 59,
+   "p10": 25.82,
+   "p25": 26.51,
+   "p50": 26.94,
+   "p75": 27.63,
+   "p90": 28.33
+  },
+  "CM": {
+   "group": "Midfield",
+   "n_rows": 59,
+   "p10": 25.82,
+   "p25": 26.51,
+   "p50": 26.94,
+   "p75": 27.63,
+   "p90": 28.33
+  },
+  "AM": {
+   "group": "Midfield",
+   "n_rows": 59,
+   "p10": 25.82,
+   "p25": 26.51,
+   "p50": 26.94,
+   "p75": 27.63,
+   "p90": 28.33
+  },
+  "LW": {
+   "group": "Wide Attacker",
+   "n_rows": 56,
+   "p10": 27.35,
+   "p25": 28.18,
+   "p50": 28.76,
+   "p75": 29.57,
+   "p90": 30.02
+  },
+  "RW": {
+   "group": "Wide Attacker",
+   "n_rows": 56,
+   "p10": 27.35,
+   "p25": 28.18,
+   "p50": 28.76,
+   "p75": 29.57,
+   "p90": 30.02
+  }
+ }
+}

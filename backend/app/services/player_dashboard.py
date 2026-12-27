@@ -90,7 +90,7 @@ def dashboard(db: Session, player: Player, user: User) -> dict:
             "fatigue": latest.fatigue if latest else None,
             "fatigue_date": latest.entry_date if latest else None,
             "wellness_score": wellness.wellness_score(latest) if latest else None,
-            "ipg": None,
+            "ipg": perf["ipg"]["value"],
         },
         "position_group": stats["position_group"],
         "focus": stats["focus"],
@@ -102,7 +102,7 @@ def dashboard(db: Session, player: Player, user: User) -> dict:
                 for e in entries
             ],
             "dimensions": [
-                {"key": d["key"], "label": d["label"], "score": d["score"], "previous_score": d["previous_score"]}
+                {"key": d["key"], "label": d["label"], "score": d["score"], "previous_score": d["previous_score"], "status": d["status"]}
                 for d in perf["dimensions"]
             ],
         },

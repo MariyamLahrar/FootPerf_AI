@@ -22,12 +22,13 @@ from app.models.sport import (
     MatchStatus,
     Player,
     PlayerAbsence,
+    Position,
     TrainingAttendance,
     TrainingSession,
     TrainingStatus,
 )
 from app.models.user import User
-from app.services import training_load, wellness
+from app.services import ipg, training_load, wellness
 from app.services.sport import (
     STAT_FIELDS,
     absence_read,
@@ -627,11 +628,6 @@ def _recovery_messages(entries: list[WellnessEntry], last7: list[WellnessEntry],
 
 
 # ======================================================================= performances (7 dimensions)
-def _mean_available(values: list[float | None]) -> float | None:
-    present = [v for v in values if v is not None]
-    return round(mean(present), 1) if present else None
-
-
 def _team_played(db: Session, player: Player, start: date, end: date) -> int:
     if not player.team_id:
         return 0
@@ -722,33 +718,148 @@ def _dimensions(db: Session, player: Player, start: date, end: date) -> list[dic
         indicator("fouls_per90", "Fautes par 90 min", round(totals["fouls"] * 90 / totals["minutes"], 2) if totals and totals["minutes"] else None),
     ]
 
-    def values(items, keys):
-        return [i["value"] for i in items if i["key"] in keys]
+    with_physical = [a for a in present if a.distance_km is not None or a.sprints is not None]
+    team_distance, team_sprints = _team_physical(db, player, start, end)
+    raw = {
+        "minutes": totals["minutes"] if totals else 0,
+        "passes_attempted": totals["passes_attempted"] if totals else 0,
+        "passes_completed": totals["passes_completed"] if totals else 0,
+        "dribbles_attempted": totals["dribbles_attempted"] if totals else 0,
+        "shots": totals["shots"] if totals else 0,
+        "duels": totals["duels"] if totals else 0,
+        "duels_won": totals["duels_won"] if totals else 0,
+        "team_minutes_possible": team_played * 90,
+        "top_speed": max((a.max_speed_kmh for a in present if a.max_speed_kmh), default=None),
+        "distance_mean": avg("distance_km"), "sprints_mean": avg("sprints"),
+        "physical_sessions": len(with_physical), "team_distance": team_distance, "team_sprints": team_sprints,
+        "acwr": load["acwr"], "monotony": load["monotony"],
+        "wellness_avg": wellness_avg, "wellness_count": len(wellness_rows),
+        "availability_rate": availability_rate,
+        "active": bool(attendances or stats_rows or wellness_rows or absence_days),
+        "sessions": len(attendances), "present": len(present), "punctual": len(punctual),
+        "matches": len(stats_rows), "clean_matches": clean_matches,
+    }
+    displayed = {"technical": technical, "tactical": tactical, "physical": physical, "physiological": physiological,
+                 "wellbeing": wellbeing, "medical": medical, "discipline": discipline}
+    dimensions = ipg.score_dimensions(raw, player.primary_position)
+    for dimension in dimensions:
+        dimension["indicators"] = displayed[dimension["key"]]
+        dimension["score_rule"] = dimension["rule"]
+    return dimensions
 
-    return [
-        {"key": "technical", "label": "Technique", "indicators": technical,
-         "score": _mean_available(values(technical, ("pass_accuracy", "dribble_success", "shot_accuracy"))),
-         "score_rule": "Moyenne des pourcentages disponibles : passes, dribbles réussis, tirs cadrés."},
-        {"key": "tactical", "label": "Tactique", "indicators": tactical,
-         "score": _mean_available(values(tactical, ("duel_success", "minutes_share"))),
-         "score_rule": "Moyenne des pourcentages disponibles : duels gagnés, part des minutes jouées."},
-        {"key": "physical", "label": "Physique", "indicators": physical, "score": None,
-         "score_rule": "Pas de score sur 100 sans référentiel validé par poste (prévu avec l'IPG)."},
-        {"key": "physiological", "label": "Charge physiologique", "indicators": physiological, "score": None,
-         "score_rule": "Indicateurs de charge descriptifs (sRPE, ACWR, monotonie) : pas de score."},
-        {"key": "wellbeing", "label": "Bien-être et état mental", "indicators": wellbeing,
-         "score": round((wellness_avg - 5) / 20 * 100, 1) if wellness_avg is not None else None,
-         "score_rule": "Score moyen de bien-être ramené sur 100 : (score − 5) / 20 × 100."},
-        {"key": "medical", "label": "État médical et disponibilité", "indicators": medical,
-         "score": availability_rate, "score_rule": "Pourcentage de jours sans indisponibilité sur la période."},
-        {"key": "discipline", "label": "Discipline", "indicators": discipline,
-         "score": _mean_available(values(discipline, ("training_attendance", "punctuality", "card_free"))),
-         "score_rule": "Moyenne des pourcentages disponibles : présence, ponctualité, matchs sans carton."},
-    ]
+
+def _team_physical(db: Session, player: Player, start: date, end: date) -> tuple[list[float], list[float]]:
+    """Moyennes par joueur de champ de l'effectif (distance, sprints) : base du centile interne.
+
+    Seuls les joueurs avec au moins ``ipg.MIN_SESSIONS`` seances mesurees sont retenus ; seules des
+    moyennes anonymes sont renvoyees.
+    """
+    if not player.team_id:
+        return [], []
+    rows = db.execute(
+        select(TrainingAttendance.player_id, TrainingAttendance.distance_km, TrainingAttendance.sprints)
+        .join(TrainingSession, TrainingSession.id == TrainingAttendance.session_id)
+        .join(Player, Player.id == TrainingAttendance.player_id)
+        .where(
+            TrainingSession.team_id == player.team_id, TrainingSession.archived_at.is_(None),
+            TrainingSession.status != TrainingStatus.CANCELLED,
+            TrainingSession.starts_at >= day_start(start), TrainingSession.starts_at <= day_end(end),
+            TrainingAttendance.status.in_(PRESENT), Player.primary_position != Position.GK,
+        )
+    ).all()
+    by_player: dict[UUID, dict[str, list[float]]] = defaultdict(lambda: {"distance": [], "sprints": []})
+    for player_id, distance, sprints in rows:
+        if distance is not None:
+            by_player[player_id]["distance"].append(distance)
+        if sprints is not None:
+            by_player[player_id]["sprints"].append(sprints)
+
+    def means(key: str) -> list[float]:
+        return [round(mean(v[key]), 2) for v in by_player.values() if len(v[key]) >= ipg.MIN_SESSIONS]
+
+    return means("distance"), means("sprints")
 
 
 def _has_data(dimension: dict) -> bool:
-    return any(i["value"] is not None and i["key"] not in ("availability_rate", "unavailable_days") for i in dimension["indicators"]) or dimension["key"] == "medical"
+    if dimension["status"] == "restricted":
+        return False
+    return dimension["status"] == "evaluated" or any(
+        i["value"] is not None and i["key"] not in ("availability_rate", "unavailable_days") for i in dimension["indicators"]
+    )
+
+
+ALL_DIMENSIONS = frozenset(key for key, _ in ipg.DIMENSIONS)
+IPG_HISTORY_WINDOWS = 6
+IPG_HISTORY_DAYS = 30
+
+
+def visible_dimensions(capabilities) -> frozenset[str]:
+    """Dimensions consultables par un profil STAFF / ADMIN (le joueur voit tout ce qui le concerne).
+
+    La charge exige ``view_load``, le bien-etre ``view_wellness``, la disponibilite ``view_availability`` ;
+    une dimension masquee est aussi exclue de l'IPG, pour qu'il ne permette pas de la deduire.
+    """
+    from app.permissions.scopes import Capability
+
+    visible = {"technical", "tactical", "physical", "discipline"}
+    if Capability.VIEW_LOAD in capabilities:
+        visible.add("physiological")
+    if Capability.VIEW_WELLNESS in capabilities:
+        visible.add("wellbeing")
+    if Capability.VIEW_AVAILABILITY in capabilities:
+        visible.add("medical")
+    return frozenset(visible)
+
+
+def player_ipg(db: Session, player: Player, start: date, end: date, visible: frozenset[str] | None = None) -> tuple[list[dict], dict]:
+    dimensions = ipg.restrict(_dimensions(db, player, start, end), visible)
+    result = ipg.compute_ipg(dimensions, player.primary_position)
+    if visible is not None and visible != ALL_DIMENSIONS and result["value"] is not None:
+        result["message"] += " Calculé uniquement sur les dimensions accessibles à votre profil."
+    return dimensions, result
+
+
+def ipg_ranking(db: Session, players: list[Player], start: date, end: date, visible: frozenset[str] | None) -> list[dict]:
+    """Classement IPG d'une liste de joueurs deja autorises (ordre : IPG decroissant, non calcules a la fin)."""
+    rows = []
+    for player in players:
+        dimensions, result = player_ipg(db, player, start, end, visible)
+        rows.append({
+            "player_id": player.id, "name": f"{player.first_name} {player.last_name}", "photo": player.photo,
+            "jersey_number": player.jersey_number, "team_name": player.team.name if player.team else None,
+            "position": player.primary_position, "position_group": POSITION_GROUPS[player.primary_position],
+            "role": result["role"], "ipg": result["value"], "status": result["status"], "coverage": result["coverage"],
+            "confidence": result["confidence"], "confidence_label": result["confidence_label"],
+            "dimensions": {d["key"]: d["score"] for d in dimensions},
+            "dimension_status": {d["key"]: d["status"] for d in dimensions},
+        })
+    rows.sort(key=lambda r: (r["ipg"] is None, -(r["ipg"] or 0), r["name"]))
+    for rank, row in enumerate((r for r in rows if r["ipg"] is not None), start=1):
+        row["rank"] = rank
+    group_means: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        if row["ipg"] is not None:
+            group_means[row["position_group"]].append(row["ipg"])
+    for row in rows:
+        values = group_means.get(row["position_group"], [])
+        row.setdefault("rank", None)
+        # moyenne de groupe publiee seulement a partir de 3 joueurs (sinon elle revelerait un individu)
+        row["position_group_mean"] = round(mean(values), 1) if len(values) >= 3 else None
+    return rows
+
+
+def ipg_history(db: Session, player: Player, end: date, visible: frozenset[str] | None = None,
+                windows: int = IPG_HISTORY_WINDOWS, days: int = IPG_HISTORY_DAYS) -> list[dict]:
+    """IPG sur des fenetres glissantes consecutives de ``days`` jours (la plus ancienne en premier)."""
+    history = []
+    for index in range(windows - 1, -1, -1):
+        window_end = end - timedelta(days=index * days)
+        window_start = window_end - timedelta(days=days - 1)
+        dimensions, result = player_ipg(db, player, window_start, window_end, visible)
+        history.append({"start": window_start, "end": window_end, "value": result["value"], "status": result["status"],
+                        "coverage": result["coverage"], "confidence": result["confidence"],
+                        "dimensions": {d["key"]: d["score"] for d in dimensions}})
+    return history
 
 
 def _best_performances(db: Session, player: Player) -> list[dict]:
@@ -788,19 +899,25 @@ def _best_performances(db: Session, player: Player) -> list[dict]:
     return best
 
 
-def performance(db: Session, player: Player, period_days: int = 45) -> dict:
+def performance(db: Session, player: Player, period_days: int = 45, visible: frozenset[str] | None = None) -> dict:
+    """Sept dimensions, IPG et evolution. ``visible`` : dimensions autorisees (None = le joueur lui-meme)."""
     today = date.today()
     recent_start = today - timedelta(days=period_days - 1)
     previous_end = recent_start - timedelta(days=1)
     previous_start = previous_end - timedelta(days=period_days - 1)
-    recent = _dimensions(db, player, recent_start, today)
-    previous = {d["key"]: d for d in _dimensions(db, player, previous_start, previous_end)}
+    recent, ipg_now = player_ipg(db, player, recent_start, today, visible)
+    previous_dims, ipg_before = player_ipg(db, player, previous_start, previous_end, visible)
+    previous = {d["key"]: d for d in previous_dims}
+    shown = visible or ALL_DIMENSIONS
 
     strengths, improvements, trends = [], [], []
     for dimension in recent:
         before = previous[dimension["key"]]
         dimension["previous_score"] = before["score"]
         dimension["available"] = _has_data(dimension)
+        if dimension["status"] == "restricted":
+            dimension["indicators"] = []
+            continue
         before_values = {i["key"]: i["value"] for i in before["indicators"]}
         for item in dimension["indicators"]:
             item["previous"] = before_values.get(item["key"])
@@ -824,29 +941,43 @@ def performance(db: Session, player: Player, period_days: int = 45) -> dict:
          "contributions": r.goals + r.assists, "xg": r.xg}
         for r in rows
     ]
-    load_items = _load_items(db, player, since=today - timedelta(days=84))
-    entries = _wellness_entries(db, player, since=today - timedelta(days=83))
+    load_items = _load_items(db, player, since=today - timedelta(days=84)) if "physiological" in shown else []
+    entries = _wellness_entries(db, player, since=today - timedelta(days=83)) if "wellbeing" in shown else []
     weekly = training_load.weekly_series(load_items, today, weeks=12)
     for week in weekly:
         scores = [wellness.wellness_score(e) for e in entries if week["week"] <= e.entry_date < week["week"] + timedelta(days=7)]
         week["wellness"] = round(mean(scores), 1) if scores else None
+    best = [b for b in _best_performances(db, player) if "wellbeing" in shown or b["context"] != "Questionnaire"]
+    ipg_now.update(
+        available=ipg_now["value"] is not None,
+        previous_value=ipg_before["value"],
+        previous_status=ipg_before["status"],
+        history=ipg_history(db, player, today, visible),
+        history_window_days=IPG_HISTORY_DAYS,
+        provisional_weights=True,
+        disclaimer="Pondérations provisoires et seuils expérimentaux, à valider par le staff. "
+                   "Indicateur d'aide à l'analyse, sans valeur médicale.",
+    )
     return {
         "period_days": period_days,
         "periods": {"recent": [recent_start, today], "previous": [previous_start, previous_end]},
+        "position": player.primary_position,
+        "role": ipg.ROLE_OF.get(player.primary_position),
         "dimensions": recent,
         "strengths": strengths,
         "improvements": improvements,
         "trends": trends,
-        "best": _best_performances(db, player),
+        "best": best,
         "match_series": match_series,
         "weekly_series": weekly,
         "rules": [
             f"Point fort : score de dimension ≥ {STRENGTH_MIN}/100 ; axe d'amélioration : < {IMPROVE_MAX}/100.",
             f"Tendance : variation d'au moins {TREND_THRESHOLD} % entre la période récente et la précédente ({period_days} jours chacune).",
-            "Une dimension sans données n'est pas notée ; aucune valeur manquante n'est remplacée par zéro.",
+            "Une dimension sans données suffisantes est « Non évaluée » ; aucune valeur manquante n'est remplacée par zéro.",
+            f"IPG publié si la couverture des pondérations atteint {ipg.MIN_COVERAGE:g} % et si au moins "
+            f"{ipg.MIN_PERFORMANCE_DIMENSIONS} dimensions de terrain sont évaluées.",
         ],
-        "ipg": {"available": False, "value": None,
-                "message": "L'Indice de Performance Global (percentiles et pondérations par poste) sera calculé dans le bloc IA."},
+        "ipg": ipg_now,
     }
 
 

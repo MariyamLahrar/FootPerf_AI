@@ -193,7 +193,14 @@ def statistics(ctx: Staff, db: DbSession, team_id: UUID | None = None, season: s
 
 @router.get("/performance/players/{player_id}", summary="Sept dimensions d'un joueur (periode recente vs precedente)")
 def player_performance(player_id: UUID, ctx: Staff, db: DbSession, period_days: Annotated[int, Query(ge=14, le=180)] = 45) -> dict:
-    return player_space.performance(db, ctx.player(db, player_id, Capability.VIEW_PERFORMANCE), period_days)
+    player = ctx.player(db, player_id, Capability.VIEW_PERFORMANCE)
+    return player_space.performance(db, player, period_days, player_space.visible_dimensions(ctx.capabilities))
+
+
+@router.get("/performance/ipg", summary="Classement IPG des joueurs affectes (par poste)")
+def ipg_ranking(ctx: Staff, db: DbSession, team_id: UUID | None = None, position_group: str | None = None,
+                period_days: Annotated[int, Query(ge=14, le=180)] = 45) -> dict:
+    return staff_analytics.ipg_ranking(db, ctx, team_id, position_group, period_days)
 
 
 @router.get("/performance/compare", summary="Comparer 2 a 4 joueurs")

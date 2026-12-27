@@ -3,10 +3,11 @@
 Confidentialite medicale : seul le fait qu'un joueur soit indisponible pour motif medical est
 expose, jamais de diagnostic ni de detail.
 """
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -24,6 +25,8 @@ from app.models.sport import (
     TrainingSession,
 )
 from app.schemas.sport import AbsenceCreate, AbsenceRead, AbsenceUpdate
+from app.permissions.scopes import ADMIN_CAPABILITIES
+from app.services import ipg, player_space
 from app.services.activity import record_activity
 from app.services.sport import (
     absence_read,
@@ -103,6 +106,38 @@ def performance_players(
             }
         )
     return {"players": rows, "count": len(rows)}
+
+
+@router.get("/performance/ipg", summary="Classement IPG de tous les joueurs actifs (ADMIN)")
+def ipg_ranking(
+    _: AdminUser,
+    db: DbSession,
+    team_id: UUID | None = None,
+    position_group: str | None = None,
+    period_days: Annotated[int, Query(ge=14, le=180)] = 45,
+) -> dict:
+    statement = select(Player).options(selectinload(Player.team)).where(Player.status == "active")
+    if team_id:
+        statement = statement.where(Player.team_id == team_id)
+    players = [p for p in db.scalars(statement.order_by(Player.last_name))
+               if not position_group or POSITION_GROUPS[p.primary_position] == position_group]
+    end = date.today()
+    start = end - timedelta(days=period_days - 1)
+    visible = player_space.visible_dimensions(ADMIN_CAPABILITIES)
+    return {"period": [start, end], "players": player_space.ipg_ranking(db, players, start, end, visible),
+            "visible_dimensions": sorted(visible), "methodology": ipg.methodology()}
+
+
+@router.get("/performance/players/{player_id}", summary="Sept dimensions et IPG d'un joueur (ADMIN)")
+def player_performance(player_id: UUID, _: AdminUser, db: DbSession,
+                       period_days: Annotated[int, Query(ge=14, le=180)] = 45) -> dict:
+    player = get_or_404(db, Player, player_id, "Joueur")
+    return player_space.performance(db, player, period_days, player_space.visible_dimensions(ADMIN_CAPABILITIES))
+
+
+@router.get("/performance/ipg/methodology", summary="Methodologie de l'IPG (ponderations, seuils, referentiels)")
+def ipg_methodology(_: AdminUser) -> dict:
+    return ipg.methodology()
 
 
 @router.get("/availability/summary", summary="Indicateurs de disponibilite")

@@ -19,7 +19,7 @@ from app.models.medical import Injury, InjuryStatus
 from app.models.sport import POSITION_GROUPS, ActivityLog, MatchStatus, Player, TrainingStatus
 from app.permissions.scopes import Capability
 from app.permissions.staff_context import StaffContext
-from app.services import player_space, training_load, wellness
+from app.services import ipg, player_space, training_load, wellness
 from app.services.sport import aggregate_player_stats, match_result, ratio
 from app.services.staff_space import (
     _event,
@@ -137,18 +137,36 @@ def compare_players(db, ctx: StaffContext, player_ids: list[UUID], date_from: da
     items = []
     for player_id in dict.fromkeys(player_ids):
         player = ctx.player(db, player_id, Capability.VIEW_PERFORMANCE)
-        dims = player_space._dimensions(db, player, start, end)
+        dims, ipg_result = player_space.player_ipg(db, player, start, end, player_space.visible_dimensions(ctx.capabilities))
         items.append({
             "player_id": player.id, "name": full_name(player), "position": player.primary_position,
             "position_group": POSITION_GROUPS[player.primary_position], "team_name": player.team.name if player.team else None,
             "photo": player.photo, "jersey_number": player.jersey_number,
             "totals": _aggregate_period(db, player, start, end),
-            "dimensions": [{"key": d["key"], "label": d["label"], "score": d["score"], "score_rule": d["score_rule"],
-                            "indicators": d["indicators"]} for d in dims],
+            "dimensions": [{"key": d["key"], "label": d["label"], "score": d["score"], "status": d["status"],
+                            "score_rule": d["rule"], "indicators": d["indicators"] if d["status"] != "restricted" else []}
+                           for d in dims],
+            "ipg": {k: ipg_result[k] for k in ("status", "value", "coverage", "confidence", "confidence_label", "message")},
         })
     return {"period": [start, end], "players": items,
-            "rules": ["Scores de dimension sur 100 calculés comme dans l'espace joueur ; une dimension sans données n'est pas notée.",
-                      "Aucun IPG n'est calculé à ce stade (bloc IA)."]}
+            "rules": ["Scores de dimension sur 100 calculés comme dans l'espace joueur ; une dimension sans données "
+                      "suffisantes est « Non évaluée ».",
+                      "IPG : moyenne pondérée des dimensions évaluées (pondérations provisoires par rôle), publiée à partir "
+                      "de 60 % de couverture ; dimensions non accessibles à votre profil exclues."]}
+
+
+def ipg_ranking(db, ctx: StaffContext, team_id: UUID | None = None, position_group: str | None = None,
+                period_days: int = 45) -> dict:
+    """Classement IPG des joueurs des equipes affectees (dimensions masquees selon le profil)."""
+    ctx.require(Capability.VIEW_PERFORMANCE)
+    roster = team_players(db, ctx.teams_filter(team_id))
+    if position_group:
+        roster = [p for p in roster if POSITION_GROUPS[p.primary_position] == position_group]
+    end = date.today()
+    start = end - timedelta(days=period_days - 1)
+    visible = player_space.visible_dimensions(ctx.capabilities)
+    return {"period": [start, end], "players": player_space.ipg_ranking(db, roster, start, end, visible),
+            "visible_dimensions": sorted(visible), "methodology": ipg.methodology()}
 
 
 def compare_periods(db, ctx: StaffContext, a_from: date, a_to: date, b_from: date, b_to: date,

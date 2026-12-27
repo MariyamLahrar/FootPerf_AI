@@ -214,9 +214,10 @@ def test_performance_dimensions_are_explicit(world, api):
     data = api.get("/api/player/me/performance", headers=world["headers"]).json()
     dims = {d["key"]: d for d in data["dimensions"]}
     assert len(dims) == 7
-    assert dims["technical"]["score"] == 75.8  # moyenne (85 % passes, 66,7 % tirs cadres) ; dribbles absents
+    # un seul match (90 min < 180) : seule la precision de passe est notable -> technique non evaluee
+    assert dims["technical"]["status"] == "not_evaluated" and dims["technical"]["score"] is None
     assert dims["physical"]["score"] is None
-    assert data["ipg"]["available"] is False
+    assert data["ipg"]["available"] is False and data["ipg"]["status"] == "not_computed"
     other = api.get("/api/player/me/performance", headers=world["other"]).json()
     assert {d["key"]: d for d in other["dimensions"]}["wellbeing"]["score"] is None
 
