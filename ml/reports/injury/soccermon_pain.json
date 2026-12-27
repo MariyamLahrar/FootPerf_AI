@@ -1,0 +1,87 @@
+{
+ "genere_le": "2026-12-27T19:44:30",
+ "debuts_de_douleur": 95,
+ "joueuses": 14,
+ "jours_reference": 5811,
+ "exclusion_jours": 14,
+ "resultats": [
+  {
+   "variable": "acwr_prev",
+   "episodes": 80,
+   "joueuses": 10,
+   "mediane_avant_douleur": 0.9786316557257476,
+   "mediane_reference": 1.0066445182724253,
+   "difference_moyenne_intra": -0.04441499958439795,
+   "ic95_bas": -0.16649320713568344,
+   "ic95_haut": 0.06667720007302008,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "monotony_prev7",
+   "episodes": 85,
+   "joueuses": 11,
+   "mediane_avant_douleur": 1.4144903637622723,
+   "mediane_reference": 1.2097248526283995,
+   "difference_moyenne_intra": -0.04818937529867181,
+   "ic95_bas": -0.2724278207519225,
+   "ic95_haut": 0.011494106231151265,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "fatigue_z_veille",
+   "episodes": 72,
+   "joueuses": 10,
+   "mediane_avant_douleur": 0.6210590034081187,
+   "mediane_reference": 0.21320071635561028,
+   "difference_moyenne_intra": 0.2703926596531107,
+   "ic95_bas": -0.20125879902327912,
+   "ic95_haut": 0.5252853964464425,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "soreness_z_veille",
+   "episodes": 65,
+   "joueuses": 10,
+   "mediane_avant_douleur": 0.2918634104827057,
+   "mediane_reference": 0.09486650546671845,
+   "difference_moyenne_intra": 0.1577377813631503,
+   "ic95_bas": -0.10490044223352887,
+   "ic95_haut": 0.6191113422497718,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "sleep_quality_z_veille",
+   "episodes": 72,
+   "joueuses": 10,
+   "mediane_avant_douleur": 0.427121098088625,
+   "mediane_reference": 0.18898223650461302,
+   "difference_moyenne_intra": -0.02003629723509211,
+   "ic95_bas": -0.22598163721569878,
+   "ic95_haut": 0.6529975646544619,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "stress_z_veille",
+   "episodes": 69,
+   "joueuses": 10,
+   "mediane_avant_douleur": -0.06198205993774594,
+   "mediane_reference": 0.19611613513818338,
+   "difference_moyenne_intra": 0.03763497014904838,
+   "ic95_bas": -0.3699855665883906,
+   "ic95_haut": 1.0104847614879642,
+   "ic_exclut_0": false
+  },
+  {
+   "variable": "readiness_z_veille",
+   "episodes": 72,
+   "joueuses": 10,
+   "mediane_avant_douleur": 0.11951083156391659,
+   "mediane_reference": 0.18898223650461257,
+   "difference_moyenne_intra": 0.09364643839329778,
+   "ic95_bas": -0.4064236089781936,
+   "ic95_haut": 0.44369341194715317,
+   "ic_exclut_0": false
+  }
+ ],
+ "avertissement": "Douleurs auto-declarees, sans diagnostic ; association descriptive, pas de prediction."
+}

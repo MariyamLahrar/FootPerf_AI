@@ -180,6 +180,29 @@ Reprise : `ml\.venv\Scripts\python.exe -m ml.performance.train` (environ 6 min, 
 `ml\.venv\Scripts\python.exe ml\notebooks\build_02_performance.py` et
 `ml\.venv\Scripts\python.exe -m pytest ml\tests`.
 
+## Étape 9 — ML 2 : risque de blessure, prototype exploratoire (branche `feature/ml-injury-risk`)
+
+Aucun accès à PostgreSQL, aucune migration. Documentation : [`docs/ml/ml2-risque-blessure.md`](docs/ml/ml2-risque-blessure.md).
+
+| Lot | Statut |
+|---|---|
+| TACKLE : cible = début d'épisode, horizon = séance suivante, entrées de t−1 seulement ; causalité inverse de l'ACWR démontrée | Terminé |
+| Leave-one-player-out, contrôle chronologique, test de permutation ; Dummy, régression logistique, forêt peu profonde, règle ACWR | Terminé |
+| SoccerMon : association descriptive douleur déclarée / charge et récupération de la veille (sans fusion d'individus) | Terminé |
+| Fonction FootPerf `assess_load_vigilance` (règles identiques au backend, aucune probabilité) ; 11 tests | Terminé |
+| Modèle prédictif sauvegardé | Non : aucune validation défendable |
+
+Résultats :
+- TACKLE (208 séances, 9 débuts d'épisode) : aucun modèle ne se distingue du hasard. PR-AUC leave-one-player-out de
+  0,040 (régression logistique, p = 0,71) et 0,078 (forêt, p = 0,17), pour une prévalence de 0,043.
+- Avant un épisode, l'ACWR reste entre 0,78 et 1,28 ; les 13 valeurs supérieures à 2 surviennent pendant ou après.
+- SoccerMon (95 débuts de douleur) : aucune association établie (tous les IC à 95 % incluent 0).
+- Conclusion : données insuffisantes pour un modèle prédictif. FootPerf affichera des indicateurs de vigilance,
+  sans valeur médicale.
+
+Reprise : `ml\.venv\Scripts\python.exe -m ml.injury.tackle` (environ 9 min, permutations comprises),
+`-m ml.injury.soccermon_pain` (environ 2 min), puis `ml\notebooks\build_03_injury_risk.py` et `-m pytest ml\tests`.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -292,7 +315,9 @@ Reprise : `ml\.venv\Scripts\python.exe -m ml.performance.train` (environ 6 min, 
   de l'ACWR pendant les coupures.
 - Prédiction de performance : intégration FastAPI / React (phase 12), installation de scikit-learn 1.10.0 dans le
   venv backend, calcul de la forme d'équipe, réévaluation sur des données réelles du club.
-- Autres modèles IA (profilage, fatigue, risque), recommandations et alertes intelligentes.
+- Risque de blessure : intégration des indicateurs de vigilance (phase 12) ; un modèle ne sera envisageable qu'avec
+  des blessures diagnostiquées du club en nombre suffisant.
+- Autres modèles IA (profilage, fatigue), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
