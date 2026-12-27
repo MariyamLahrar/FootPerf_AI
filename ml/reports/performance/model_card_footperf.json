@@ -1,0 +1,111 @@
+{
+ "model_version": "performance-1.0.0",
+ "variant": "footperf",
+ "estimator": "hgb_lr0.05_leaf15_absolue",
+ "target": {
+  "name": "playerank_score",
+  "description": "Note PlayeRank du match (Pappalardo et al., 2019). Ce n'est PAS l'IPG FootPerf.",
+  "scale": "score continu sans unite ; apprentissage : moyenne 0.0067, ecart-type 0.0181, min -0.0956, max 0.1731"
+ },
+ "features_order": [
+  "prev_matches",
+  "minutes_last",
+  "minutes_mean_prev3",
+  "minutes_mean_prev5",
+  "starter_rate_prev5",
+  "days_since_prev",
+  "goals_prev5",
+  "assists_prev5",
+  "cards_prev5",
+  "passes_p90_prev5",
+  "pass_accuracy_prev5",
+  "shots_p90_prev5",
+  "dribbles_p90_prev5",
+  "fouls_p90_prev5",
+  "age",
+  "height",
+  "weight",
+  "form_prev5",
+  "is_home",
+  "role"
+ ],
+ "numeric": [
+  "prev_matches",
+  "minutes_last",
+  "minutes_mean_prev3",
+  "minutes_mean_prev5",
+  "starter_rate_prev5",
+  "days_since_prev",
+  "goals_prev5",
+  "assists_prev5",
+  "cards_prev5",
+  "passes_p90_prev5",
+  "pass_accuracy_prev5",
+  "shots_p90_prev5",
+  "dribbles_p90_prev5",
+  "fouls_p90_prev5",
+  "age",
+  "height",
+  "weight",
+  "form_prev5"
+ ],
+ "boolean": [
+  "is_home"
+ ],
+ "categorical": [
+  "role"
+ ],
+ "roles_couverts": [
+  "DF",
+  "MD",
+  "FW"
+ ],
+ "conditions_minimales": {
+  "matchs_anterieurs": 1,
+  "matchs_anterieurs_recommandes": 3,
+  "postes": "DF, MD, FW (gardiens non couverts)"
+ },
+ "metrics_validation": {
+  "val_mae": 0.011454766525690155,
+  "val_rmse": 0.017597219623634263,
+  "val_r2": 0.05257187523162887
+ },
+ "metrics_test": {
+  "mae": 0.011670136344544845,
+  "rmse": 0.018378838695581767,
+  "r2": 0.02297298680444415,
+  "n": 8733
+ },
+ "best_baseline": "baseline_moyenne_historique",
+ "baseline_test_mae": 0.0120277463273702,
+ "fit_seconds": 3.07,
+ "predict_ms_per_1000": 16.65,
+ "train_medians": {
+  "prev_matches": 9.0,
+  "minutes_last": 90.0,
+  "minutes_mean_prev3": 84.0,
+  "minutes_mean_prev5": 81.2,
+  "starter_rate_prev5": 1.0,
+  "days_since_prev": 7.0,
+  "goals_prev5": 0.0,
+  "assists_prev5": 0.0,
+  "cards_prev5": 0.0,
+  "passes_p90_prev5": 38.86922990946686,
+  "pass_accuracy_prev5": 81.53846153846153,
+  "shots_p90_prev5": 0.967741935483871,
+  "dribbles_p90_prev5": 1.0,
+  "fouls_p90_prev5": 1.2,
+  "age": 26.4,
+  "height": 182.0,
+  "weight": 76.0,
+  "form_prev5": 1.4
+ },
+ "versions": {
+  "python": "3.12.7",
+  "scikit-learn": "1.10.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "joblib": "1.6.0"
+ },
+ "data": "Wyscout / PlayeRank, CC BY 4.0, citer Pappalardo et al., Scientific Data 6:236 (2019)"
+}

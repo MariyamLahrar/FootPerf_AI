@@ -151,6 +151,35 @@ Résultats (27/12/2026) :
 - Le radar de comparaison n'affiche plus de 0 fictif pour une dimension non notée : il est
   remplacé par un message explicite s'il reste moins de trois dimensions communes.
 
+## Étape 8 — ML 1 : prédiction de performance (branche `feature/ml-performance`)
+
+Aucun accès à PostgreSQL, aucune migration, aucune modification des fonctionnalités validées.
+Documentation scientifique : [`docs/ml/ml1-prediction-performance.md`](docs/ml/ml1-prediction-performance.md).
+
+| Lot | Statut |
+|---|---|
+| Variables décalées d'un match (historique de notes, minutes, statistiques techniques issues des événements, poste, régularité, contexte) ; test anti-fuite | Terminé |
+| Séparation temporelle de la phase 6 (33 087 / 8 733) ; sélection sur 3 plis temporels internes, figée avant le test | Terminé |
+| Baselines (moyenne du poste, dernière note, moyenne des 5, moyenne historique), Ridge, Random Forest, HistGradientBoosting | Terminé |
+| Deux variantes : complète (recherche) et compatible FootPerf (20 variables présentes dans FootPerf) | Terminé |
+| Modèles et pipelines joblib (non versionnés, régénérables), fiches JSON, métriques, 5 figures, notebook exécuté | Terminé |
+| Fonction `predict_next_match` (gardiens, historique insuffisant, entrées manquantes) et 12 tests ciblés | Terminé |
+| Intégration FastAPI / React | Phase 12 |
+
+Résultats sur le test (8 733 matchs) :
+- Variante FootPerf, HGB perte absolue : MAE 0,01167 contre 0,01246 pour la moyenne du poste (−6,3 %), RMSE
+  0,01838 contre 0,01846, R² 0,023.
+- Variante complète : MAE 0,01146 contre 0,01203 pour la moyenne historique (−4,7 %), mais RMSE et R² moins
+  bons que cette baseline. Le Random Forest a le meilleur R² (0,094).
+- Prévisibilité faible (R² < 0,10), attendue pour une note de match.
+- Correction de données : dans les compositions Wyscout, `yellow_cards` et `red_cards` sont des minutes, pas
+  des nombres. Le modèle compte un carton par valeur supérieure à 0, et la description de la phase 6 a été
+  corrigée.
+
+Reprise : `ml\.venv\Scripts\python.exe -m ml.performance.train` (environ 6 min, 2 cœurs), puis
+`ml\.venv\Scripts\python.exe ml\notebooks\build_02_performance.py` et
+`ml\.venv\Scripts\python.exe -m pytest ml\tests`.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -261,7 +290,9 @@ Résultats (27/12/2026) :
 - IPG : validation des pondérations provisoires et des seuils expérimentaux par le staff ;
   KPI spécifiques aux gardiens ; recalibrage des référentiels sur l'effectif ; neutralisation
   de l'ACWR pendant les coupures.
-- Prédictions IA (scikit-learn), recommandations et alertes intelligentes.
+- Prédiction de performance : intégration FastAPI / React (phase 12), installation de scikit-learn 1.10.0 dans le
+  venv backend, calcul de la forme d'équipe, réévaluation sur des données réelles du club.
+- Autres modèles IA (profilage, fatigue, risque), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV

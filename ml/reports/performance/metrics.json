@@ -1,0 +1,180 @@
+{
+ "model_version": "performance-1.0.0",
+ "genere_le": "2026-12-27T18:54:16",
+ "separation": {
+  "coupure": "2018-04-01",
+  "train": 33087,
+  "test": 8733,
+  "train_dates": [
+   "2017-08-11 17:00:00",
+   "2018-04-01 15:00:00"
+  ],
+  "test_dates": [
+   "2018-04-01 16:00:00",
+   "2018-05-20 18:45:00"
+  ]
+ },
+ "selection": {
+  "footperf": {
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "val_mae": 0.011454766525690155,
+   "val_rmse": 0.017597219623634263,
+   "val_r2": 0.05257187523162887,
+   "best_baseline": "baseline_moyenne_historique",
+   "baseline_val_mae": 0.012054092500734567,
+   "beats_baseline_on_validation": true
+  },
+  "full": {
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "val_mae": 0.01125811693158501,
+   "val_rmse": 0.017348539811429822,
+   "val_r2": 0.07914189907622042,
+   "best_baseline": "baseline_moyenne_historique",
+   "baseline_val_mae": 0.012054092500734567,
+   "beats_baseline_on_validation": true
+  }
+ },
+ "test": [
+  {
+   "feature_set": "-",
+   "model": "baseline_moyenne_poste",
+   "selected": false,
+   "mae": 0.012464660982067562,
+   "rmse": 0.018463699703129,
+   "r2": 0.013929661201942833,
+   "n": 8733,
+   "fit_s": 0.0,
+   "predict_ms_per_1000": 0.0
+  },
+  {
+   "feature_set": "-",
+   "model": "baseline_derniere_note",
+   "selected": false,
+   "mae": 0.016493358525134547,
+   "rmse": 0.024354760153827502,
+   "r2": -0.7156873656364338,
+   "n": 8733,
+   "fit_s": 0.0,
+   "predict_ms_per_1000": 0.0
+  },
+  {
+   "feature_set": "-",
+   "model": "baseline_moyenne_5",
+   "selected": false,
+   "mae": 0.012991052330241613,
+   "rmse": 0.01912131754208406,
+   "r2": -0.05756255805784516,
+   "n": 8733,
+   "fit_s": 0.0,
+   "predict_ms_per_1000": 0.0
+  },
+  {
+   "feature_set": "-",
+   "model": "baseline_moyenne_historique",
+   "selected": false,
+   "mae": 0.0120277463273702,
+   "rmse": 0.01798333389432396,
+   "r2": 0.06457094584792045,
+   "n": 8733,
+   "fit_s": 0.0,
+   "predict_ms_per_1000": 0.0
+  },
+  {
+   "feature_set": "full",
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "selected": true,
+   "mae": 0.011463279755743041,
+   "rmse": 0.018171970649174734,
+   "r2": 0.04484359448890951,
+   "n": 8733,
+   "fit_s": 6.17,
+   "predict_ms_per_1000": 14.67
+  },
+  {
+   "feature_set": "full",
+   "model": "rf_depth10_leaf50",
+   "selected": false,
+   "mae": 0.011733510693352099,
+   "rmse": 0.017702100781903606,
+   "r2": 0.09359966566069311,
+   "n": 8733,
+   "fit_s": 28.52,
+   "predict_ms_per_1000": 36.87
+  },
+  {
+   "feature_set": "full",
+   "model": "ridge_alpha100",
+   "selected": false,
+   "mae": 0.011749873026538727,
+   "rmse": 0.017770263030874256,
+   "r2": 0.0866060062182955,
+   "n": 8733,
+   "fit_s": 0.35,
+   "predict_ms_per_1000": 5.27
+  },
+  {
+   "feature_set": "footperf",
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "selected": true,
+   "mae": 0.011670136344544845,
+   "rmse": 0.018378838695581767,
+   "r2": 0.02297298680444415,
+   "n": 8733,
+   "fit_s": 3.07,
+   "predict_ms_per_1000": 16.65
+  },
+  {
+   "feature_set": "footperf",
+   "model": "rf_depth10_leaf50",
+   "selected": false,
+   "mae": 0.011909481300463539,
+   "rmse": 0.01797851677935873,
+   "r2": 0.06507201709665134,
+   "n": 8733,
+   "fit_s": 13.64,
+   "predict_ms_per_1000": 28.04
+  },
+  {
+   "feature_set": "footperf",
+   "model": "ridge_alpha1000",
+   "selected": false,
+   "mae": 0.012056431209929596,
+   "rmse": 0.018086526941578942,
+   "r2": 0.05380467396147237,
+   "n": 8733,
+   "fit_s": 0.21,
+   "predict_ms_per_1000": 2.3
+  }
+ ],
+ "test_joueurs_inconnus": {
+  "n": 145,
+  "baseline": {
+   "mae": 0.010875725232621786,
+   "rmse": 0.016976172716932292,
+   "r2": -0.4013683600458564,
+   "n": 145
+  },
+  "full": {
+   "mae": 0.008395110221382583,
+   "rmse": 0.014218137335843168,
+   "r2": 0.016989521510136885,
+   "n": 145
+  },
+  "footperf": {
+   "mae": 0.008712291146034782,
+   "rmse": 0.01440348068447287,
+   "r2": -0.008805976937418247,
+   "n": 145
+  }
+ },
+ "versions": {
+  "python": "3.12.7",
+  "scikit-learn": "1.10.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "joblib": "1.6.0"
+ },
+ "duree_totale_s": 358.1,
+ "fichier_modele_full": "ml/models/performance_full.joblib",
+ "fichier_modele_footperf": "ml/models/performance_footperf.joblib"
+}

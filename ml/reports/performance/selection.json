@@ -1,0 +1,47 @@
+{
+ "fige_le": "2026-12-27T18:53:04",
+ "critere": "MAE moyenne sur 3 plis temporels internes",
+ "plis": [
+  {
+   "fold": 1,
+   "train_rows": 16534,
+   "val_rows": 5700,
+   "val_start": "2017-12-10",
+   "val_end": "2018-01-20"
+  },
+  {
+   "fold": 2,
+   "train_rows": 22234,
+   "val_rows": 5247,
+   "val_start": "2018-01-20",
+   "val_end": "2018-02-23"
+  },
+  {
+   "fold": 3,
+   "train_rows": 27481,
+   "val_rows": 5606,
+   "val_start": "2018-02-23",
+   "val_end": "2018-04-01"
+  }
+ ],
+ "choix": {
+  "footperf": {
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "val_mae": 0.011454766525690155,
+   "val_rmse": 0.017597219623634263,
+   "val_r2": 0.05257187523162887,
+   "best_baseline": "baseline_moyenne_historique",
+   "baseline_val_mae": 0.012054092500734567,
+   "beats_baseline_on_validation": true
+  },
+  "full": {
+   "model": "hgb_lr0.05_leaf15_absolue",
+   "val_mae": 0.01125811693158501,
+   "val_rmse": 0.017348539811429822,
+   "val_r2": 0.07914189907622042,
+   "best_baseline": "baseline_moyenne_historique",
+   "baseline_val_mae": 0.012054092500734567,
+   "beats_baseline_on_validation": true
+  }
+ }
+}

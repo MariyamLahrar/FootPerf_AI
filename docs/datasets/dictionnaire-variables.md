@@ -87,8 +87,8 @@ Licence : CC BY 4.0 (DataCite) - citer Pappalardo et al. 2019 (Scientific Data) 
 | `is_starter` | booleen |  | Titulaire | contexte | 0 |
 | `minutes` | entier | min | Minutes jouees (PlayeRank) | exposition | 0 |
 | `goals` | entier | nb | Buts | KPI | 0 |
-| `yellow_cards` | entier | nb | Cartons jaunes (composition) | KPI | 0 |
-| `red_cards` | entier | nb | Cartons rouges (composition) | KPI | 0 |
+| `yellow_cards` | entier | min | Minute du carton jaune dans la composition (0 = aucun ; ce n'est pas un nombre) | KPI | 0 |
+| `red_cards` | entier | min | Minute du carton rouge dans la composition (0 = aucun ; ce n'est pas un nombre) | KPI | 0 |
 | `age` | reel | annees | Age au jour du match | variable d'entree | 0 |
 | `height` | reel | cm | Taille (0 de la source -> manquant) | variable d'entree | 0.04 |
 | `weight` | reel | kg | Poids (0 de la source -> manquant) | variable d'entree | 0.13 |
