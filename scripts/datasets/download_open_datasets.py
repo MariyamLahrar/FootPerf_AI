@@ -87,10 +87,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--only", help="sources separees par des virgules")
     parser.add_argument("--force", action="store_true", help="retelecharger meme si le fichier est valide")
+    parser.add_argument("--with-statsbomb-wc2022", action="store_true",
+                        help="ajoute evenements + compositions des 64 matchs de la Coupe du monde 2022 (~250 Mo) : "
+                             "seul tournoi complet avec xG par tir utilise pour les KPI de match")
     args = parser.parse_args()
     only = set(args.only.split(",")) if args.only else None
+    files = list(FILES)
+    if args.with_statsbomb_wc2022:
+        index = RAW / "statsbomb" / "matches" / "43_106.json"
+        if not index.exists():
+            fetch(f"{SB}/data/matches/43/106.json", index)
+        import json
+        for match in json.loads(index.read_text(encoding="utf-8")):
+            mid = match["match_id"]
+            files.append(("statsbomb", f"events/{mid}.json", f"{SB}/data/events/{mid}.json", None, None))
+            files.append(("statsbomb", f"lineups/{mid}.json", f"{SB}/data/lineups/{mid}.json", None, None))
     failures = 0
-    for source, name, url, size, digest in FILES:
+    for source, name, url, size, digest in files:
         if only and source not in only:
             continue
         dest = RAW / source / name

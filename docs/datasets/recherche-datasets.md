@@ -90,7 +90,7 @@ blessures pour une même population. La couverture n'est possible qu'en combinan
 | Lien | https://github.com/SkillCorner/opendata (mis à jour le 14/09/2026) |
 | Licence | **MIT** (fichier LICENSE lu) ; SkillCorner demande d'être crédité |
 | Taille | Dépôt 181 Mo (tracking `.jsonl` stocké via Git LFS, non téléchargé) ; agrégats téléchargés : 0,3 Mo |
-| Volume | **Mesuré** : agrégats physiques A-League 2024/25 : **406 joueurs × 65 colonnes**, 13 équipes ; agrégats de passes : 407 × 48. **Source** : 10 matchs de tracking (10 images/s) et événements dynamiques |
+| Volume | **Mesuré** : agrégats physiques A-League 2024/25 : **406 lignes × 65 colonnes** (une ligne par joueur × club × groupe de postes, soit 268 joueurs distincts ; vérifié lors de la préparation), 13 équipes ; agrégats de passes : 407 × 48. **Source** : 10 matchs de tracking (10 images/s) et événements dynamiques |
 | Variables physiques | Distance totale, mètres par minute, distance de course, distance et nombre d'actions HSR, sprints, haute intensité, accélérations et décélérations moyennes et fortes, PSV-99 (vitesse de pointe), séparés en « tout », « avec ballon » (TIP) et « sans ballon » (OTIP) |
 | Unités | Mètres, nombres d'actions, km/h ; valeurs moyennes par match, calculées sur les matchs de plus de 60 min (README) |
 | Manquants | **Mesuré** : `timetohsr_top3` 147 / 406, `timetosprint_top3` 217 / 406, date de naissance 1 ; colonnes de distance complètes |
@@ -203,9 +203,21 @@ blessures pour une même population. La couverture n'est possible qu'en combinan
 ## 7. Reproduire
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\datasets\download_open_datasets.py   # ~200 Mo, vérifie tailles et MD5
+.\.venv\Scripts\python.exe scripts\datasets\download_open_datasets.py --with-statsbomb-wc2022   # ~340 Mo, vérifie tailles et MD5
 .\.venv\Scripts\python.exe scripts\datasets\profile_datasets.py         # mesures -> data\processed\dataset_profiles.json
+.\ml\.venv\Scripts\python.exe scripts\datasets\prepare_all.py          # préparation -> data\processed\<source>\
+.\ml\.venv\Scripts\python.exe scripts\datasets\build_dictionary_doc.py # -> docs\datasets\dictionnaire-variables.md
+.\ml\.venv\Scripts\python.exe ml\notebooks\build_01_exploration.py     # notebook exécuté + figures
 ```
+
+## 8. Suite de la phase 6 (préparation)
+
+- [`catalogue.md`](catalogue.md) : catalogue après préparation et matrice comparative.
+- [`dictionnaire-variables.md`](dictionnaire-variables.md) : dictionnaire des variables préparées (généré).
+- [`correspondance-footperf.md`](correspondance-footperf.md) : correspondance avec PostgreSQL, KPI, 7 dimensions, variables ML.
+- [`modeles-faisabilite.md`](modeles-faisabilite.md) : conception et faisabilité des 4 modèles.
+- [`limitations.md`](limitations.md) : rapport des limites.
+- [`../../ml/notebooks/01_exploration_datasets.ipynb`](../../ml/notebooks/01_exploration_datasets.ipynb) : notebook exploratoire exécuté ; figures dans [`figures/`](figures/).
 
 Crédits obligatoires dans toute publication : StatsBomb (logo), Wyscout / Pappalardo et al. (2019),
 SkillCorner, Metrica Sports, Midoglu et al. (2024, SoccerMon), auteurs de TACKLE (Zenodo 16962280),

@@ -87,18 +87,41 @@ variables `ONLY=admin,player`, `SIZES=small|responsive` et `PAGES=a,b` facultati
 
 ## Étape 6 — Recherche et préparation des datasets IA (branche `feature/datasets-ia`)
 
-Aucune migration, aucun accès à PostgreSQL, aucun modèle entraîné. Rapport :
-[`docs/datasets/recherche-datasets.md`](docs/datasets/recherche-datasets.md).
+Aucune migration, aucun accès à PostgreSQL, aucun modèle entraîné. Rapports dans
+[`docs/datasets/`](docs/datasets/) : recherche, catalogue et matrice comparative, dictionnaire des
+variables, correspondance FootPerf, faisabilité des 4 modèles, limites.
 
 | Lot | Statut |
 |---|---|
 | Recherche des sources (StatsBomb, Metrica, SkillCorner, SoccerNet, Kaggle, UCI, Zenodo, figshare, publications) | Terminé |
 | Vérification des licences, liens, tailles, MD5 ; profilage mesuré de 6 sources | Terminé |
 | Correspondance avec le schéma FootPerf et faisabilité des 8 fonctionnalités IA | Terminé |
-| Préparation des données (nettoyage, harmonisation des échelles, jeux d'entraînement) | À faire (suite du cahier des charges) |
+| Préparation reproductible de 6 sources (`scripts/datasets/prepare_*.py`, 20 tables, 337 variables documentées) | Terminé |
+| Notebook exploratoire exécuté (`ml/notebooks/01_exploration_datasets.ipynb`, 13 figures, 0 erreur) | Terminé |
+| Correspondance PostgreSQL / KPI / 7 dimensions / variables ML ; conception des 4 modèles ; limites | Terminé |
+| Entraînement des modèles | Phase 7, après validation |
 
-Reprise : `scripts\datasets\download_open_datasets.py` puis `scripts\datasets\profile_datasets.py`
-(données dans `data/raw/`, jamais versionnées : la licence StatsBomb interdit la redistribution).
+Reprise : `scripts\datasets\download_open_datasets.py --with-statsbomb-wc2022`, puis
+`ml\.venv\Scripts\python.exe scripts\datasets\prepare_all.py` et
+`ml\.venv\Scripts\python.exe ml\notebooks\build_01_exploration.py`
+(environnement : `ml/requirements.txt`). Données dans `data/raw/` et `data/processed/`, jamais
+versionnées : la licence StatsBomb interdit la redistribution.
+
+Résultats clés de la préparation (27/12/2026) :
+- StatsBomb Coupe du monde 2022 : 1 995 lignes joueur-match, 680 joueurs ; minutes corrigées par
+  union des intervalles (somme naïve jusqu'à 203 min → max 124,1) ; 169 buts pour 155,9 xG.
+- Wyscout : 3 251 294 événements agrégés (conforme à l'article) ; base de prédiction 41 820 lignes
+  sans fuite (découpage temporel au 2018-04-01 : 33 087 / 8 733) ; 1 487 profils ; pas de gardiens.
+- SkillCorner : les 138 « doublons » de `player_id` sont des lignes joueur × club × poste
+  légitimes (0 ligne identique) : conservées.
+- Metrica : 434 vitesses brutes aberrantes (jusqu'à 2 005 km/h) retirées, filtre de Savitzky-Golay ;
+  vitesse maximale soutenue sur 1 s 21,8-33,1 km/h, cohérente avec le PSV-99 SkillCorner.
+- SoccerMon : sens des échelles 1-5 non documenté → aucune conversion ; indice empirique :
+  toutes corrélées positivement à readiness (fatigue ρ = 0,48), donc probablement « haut = mieux ».
+  101 épisodes de douleur (89 en 2020, 12 en 2021).
+- TACKLE : 230 observations, 20 lignes label 1 = 9 épisodes (8 joueurs) : insuffisant pour toute
+  validation clinique ; ACWR > 2 observé pendant ou après les épisodes (causalité inverse).
+- Deux exécutions successives de `prepare_all.py` : 20 tables identiques (MD5).
 
 ## Journal
 

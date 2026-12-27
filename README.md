@@ -13,7 +13,7 @@ React + TypeScript + Vite (frontend/)  →  FastAPI (backend/)  →  PostgreSQL 
 |---|---|
 | `backend/` | API FastAPI : `core` (config, BD, erreurs), `api` (routes), `models`, `schemas`, `services`, `auth`, `permissions`, `ai`, `chatbot`, `tests` |
 | `frontend/` | Application React + TypeScript + Vite + Tailwind, React Router, TanStack Query, Lucide, ECharts |
-| `ml/` | Notebooks et modèles entraînés (non versionnés) |
+| `ml/` | Environnement IA (`ml/.venv`, `ml/requirements.txt`), notebooks exécutés ; modèles entraînés non versionnés |
 | `data/` | Jeux de données : `raw` (réels), `synthetic` (synthétiques, identifiés), `processed` |
 | `docs/` | Documentation technique, écarts au cahier des charges, résultats de tests |
 | `scripts/` | Scripts utilitaires (base de données, seed, tests Ollama) |
@@ -213,6 +213,24 @@ Toute URL d’un autre espace redirige vers l’espace du rôle. L’inscription
 - **Captures** : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (environnement de
   test uniquement ; variables `ONLY`, `SIZES=small|responsive`, `PAGES`). Captures avant/après
   dans `docs/captures/phase5/`.
+
+## Datasets publics et préparation IA (étape 6)
+
+Aucun modèle n'est encore entraîné ; aucune donnée publique n'est importée dans PostgreSQL.
+Documentation : [`docs/datasets/`](docs/datasets/) (recherche, catalogue, dictionnaire des variables,
+correspondance FootPerf, faisabilité des modèles, limites).
+
+```powershell
+py -3.12 -m venv ml\.venv
+.\ml\.venv\Scripts\python.exe -m pip install -r ml\requirements.txt
+.\.venv\Scripts\python.exe scripts\datasets\download_open_datasets.py --with-statsbomb-wc2022  # data\raw\ (~340 Mo)
+.\ml\.venv\Scripts\python.exe scripts\datasets\prepare_all.py          # data\processed\<source>\ (~50 s)
+.\ml\.venv\Scripts\python.exe ml\notebooks\build_01_exploration.py     # notebook exécuté + figures
+```
+
+`data/raw/` et `data/processed/` ne sont jamais versionnés (licence StatsBomb : redistribution
+interdite ; Metrica : aucune licence formelle). Crédits : StatsBomb, Wyscout / Pappalardo et al.,
+SkillCorner, Metrica Sports, SoccerMon (Midoglu et al.), TACKLE.
 
 ## Sauvegardes et sécurité des données
 
