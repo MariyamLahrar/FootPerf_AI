@@ -1,0 +1,424 @@
+{
+ "model_version": "profiling-1.0.0",
+ "variant": "footperf",
+ "k": 3,
+ "roles": {
+  "DF": {
+   "n": 598,
+   "silhouette": 0.17521091073728867,
+   "davies_bouldin": 1.681232878426343,
+   "calinski_harabasz": 138.87606582229355,
+   "stability_ari": 0.8458723703998371,
+   "ari_avec_variante_complete": 0.3301409401354169,
+   "distance_thresholds": {
+    "p95": 3.4888512953316257,
+    "p99": 4.185675481686238
+   },
+   "profils": [
+    {
+     "index": 0,
+     "nom": "Défenseur sobre",
+     "effectif": 263,
+     "moyennes": {
+      "passes_p90": 37.274,
+      "key_passes_p90": 0.134,
+      "crosses_p90": 1.378,
+      "shots_p90": 0.322,
+      "goals_p90": 0.015,
+      "assists_p90": 0.021,
+      "take_ons_p90": 0.643,
+      "duels_p90": 16.763,
+      "air_duels_p90": 3.955,
+      "interceptions_p90": 5.908,
+      "fouls_p90": 1.133,
+      "pass_accuracy": 80.292,
+      "duel_success": 40.605
+     },
+     "z_centroide": {
+      "passes_p90": -0.64,
+      "shots_p90": -0.46,
+      "goals_p90": -0.44,
+      "assists_p90": -0.34,
+      "take_ons_p90": -0.1,
+      "fouls_p90": 0.17,
+      "pass_accuracy": -0.4
+     },
+     "postes_playerank": {
+      "right CB": 75,
+      "right MF": 68,
+      "left MF": 64,
+      "left CB": 52
+     }
+    },
+    {
+     "index": 1,
+     "nom": "Latéral offensif",
+     "effectif": 132,
+     "moyennes": {
+      "passes_p90": 44.787,
+      "key_passes_p90": 0.41,
+      "crosses_p90": 3.565,
+      "shots_p90": 0.738,
+      "goals_p90": 0.055,
+      "assists_p90": 0.116,
+      "take_ons_p90": 1.486,
+      "duels_p90": 19.421,
+      "air_duels_p90": 3.052,
+      "interceptions_p90": 5.217,
+      "fouls_p90": 1.181,
+      "pass_accuracy": 78.421,
+      "duel_success": 38.662
+     },
+     "z_centroide": {
+      "passes_p90": 0.06,
+      "shots_p90": 0.95,
+      "goals_p90": 0.37,
+      "assists_p90": 1.23,
+      "take_ons_p90": 1.09,
+      "fouls_p90": 0.26,
+      "pass_accuracy": -0.71
+     },
+     "postes_playerank": {
+      "left MF": 69,
+      "right MF": 58,
+      "left CB": 2,
+      "right CB": 2
+     }
+    },
+    {
+     "index": 2,
+     "nom": "Défenseur relanceur",
+     "effectif": 203,
+     "moyennes": {
+      "passes_p90": 53.74,
+      "key_passes_p90": 0.083,
+      "crosses_p90": 0.519,
+      "shots_p90": 0.434,
+      "goals_p90": 0.052,
+      "assists_p90": 0.02,
+      "take_ons_p90": 0.361,
+      "duels_p90": 15.044,
+      "air_duels_p90": 4.456,
+      "interceptions_p90": 5.785,
+      "fouls_p90": 0.918,
+      "pass_accuracy": 88.515,
+      "duel_success": 45.609
+     },
+     "z_centroide": {
+      "passes_p90": 0.79,
+      "shots_p90": -0.03,
+      "goals_p90": 0.33,
+      "assists_p90": -0.36,
+      "take_ons_p90": -0.58,
+      "fouls_p90": -0.38,
+      "pass_accuracy": 0.97
+     },
+     "postes_playerank": {
+      "left CB": 87,
+      "right CB": 83,
+      "right MF": 19,
+      "left MF": 13
+     }
+    }
+   ]
+  },
+  "MD": {
+   "n": 584,
+   "silhouette": 0.226380669757803,
+   "davies_bouldin": 1.6396683583961265,
+   "calinski_harabasz": 165.82679780867664,
+   "stability_ari": 0.8532612441833606,
+   "ari_avec_variante_complete": 0.3403290649590701,
+   "distance_thresholds": {
+    "p95": 3.122090702803202,
+    "p99": 3.7984713969069666
+   },
+   "profils": [
+    {
+     "index": 0,
+     "nom": "Milieu excentré percuteur",
+     "effectif": 161,
+     "moyennes": {
+      "passes_p90": 32.44,
+      "key_passes_p90": 0.495,
+      "crosses_p90": 2.743,
+      "shots_p90": 1.576,
+      "goals_p90": 0.123,
+      "assists_p90": 0.115,
+      "take_ons_p90": 2.39,
+      "duels_p90": 23.694,
+      "air_duels_p90": 2.867,
+      "interceptions_p90": 3.314,
+      "fouls_p90": 1.403,
+      "pass_accuracy": 75.78,
+      "duel_success": 37.799
+     },
+     "z_centroide": {
+      "passes_p90": -0.99,
+      "shots_p90": 0.45,
+      "goals_p90": 0.15,
+      "assists_p90": 0.15,
+      "take_ons_p90": 0.82,
+      "fouls_p90": -0.05,
+      "pass_accuracy": -1.09
+     },
+     "postes_playerank": {
+      "left FW": 46,
+      "central MF": 46,
+      "right FW": 38,
+      "central FW": 16
+     }
+    },
+    {
+     "index": 1,
+     "nom": "Milieu de construction",
+     "effectif": 293,
+     "moyennes": {
+      "passes_p90": 48.947,
+      "key_passes_p90": 0.255,
+      "crosses_p90": 0.886,
+      "shots_p90": 0.851,
+      "goals_p90": 0.05,
+      "assists_p90": 0.048,
+      "take_ons_p90": 0.971,
+      "duels_p90": 20.025,
+      "air_duels_p90": 3.358,
+      "interceptions_p90": 4.95,
+      "fouls_p90": 1.562,
+      "pass_accuracy": 85.245,
+      "duel_success": 37.878
+     },
+     "z_centroide": {
+      "passes_p90": 0.32,
+      "shots_p90": -0.65,
+      "goals_p90": -0.56,
+      "assists_p90": -0.54,
+      "take_ons_p90": -0.58,
+      "fouls_p90": 0.23,
+      "pass_accuracy": 0.49
+     },
+     "postes_playerank": {
+      "central MF": 263,
+      "left MF": 7,
+      "right FW": 6,
+      "right CB": 5
+     }
+    },
+    {
+     "index": 2,
+     "nom": "Milieu offensif décisif",
+     "effectif": 130,
+     "moyennes": {
+      "passes_p90": 51.627,
+      "key_passes_p90": 0.639,
+      "crosses_p90": 2.076,
+      "shots_p90": 1.936,
+      "goals_p90": 0.228,
+      "assists_p90": 0.206,
+      "take_ons_p90": 1.827,
+      "duels_p90": 20.799,
+      "air_duels_p90": 2.228,
+      "interceptions_p90": 3.177,
+      "fouls_p90": 1.176,
+      "pass_accuracy": 83.827,
+      "duel_success": 39.131
+     },
+     "z_centroide": {
+      "passes_p90": 0.5,
+      "shots_p90": 0.91,
+      "goals_p90": 1.07,
+      "assists_p90": 1.02,
+      "take_ons_p90": 0.3,
+      "fouls_p90": -0.46,
+      "pass_accuracy": 0.25
+     },
+     "postes_playerank": {
+      "central MF": 68,
+      "left FW": 23,
+      "central FW": 21,
+      "right FW": 16
+     }
+    }
+   ]
+  },
+  "FW": {
+   "n": 305,
+   "silhouette": 0.19278694841569616,
+   "davies_bouldin": 1.6663051267929836,
+   "calinski_harabasz": 85.74888986906996,
+   "stability_ari": 0.8899667510272943,
+   "ari_avec_variante_complete": 0.5728324063040433,
+   "distance_thresholds": {
+    "p95": 3.072016208083516,
+    "p99": 3.5684484818602855
+   },
+   "profils": [
+    {
+     "index": 0,
+     "nom": "Avant-centre finisseur",
+     "effectif": 130,
+     "moyennes": {
+      "passes_p90": 19.528,
+      "key_passes_p90": 0.264,
+      "crosses_p90": 0.986,
+      "shots_p90": 2.527,
+      "goals_p90": 0.442,
+      "assists_p90": 0.083,
+      "take_ons_p90": 1.257,
+      "duels_p90": 27.37,
+      "air_duels_p90": 8.274,
+      "interceptions_p90": 1.839,
+      "fouls_p90": 1.803,
+      "pass_accuracy": 74.041,
+      "duel_success": 33.509
+     },
+     "z_centroide": {
+      "passes_p90": -0.75,
+      "shots_p90": 0.25,
+      "goals_p90": 0.43,
+      "assists_p90": -0.41,
+      "take_ons_p90": -0.67,
+      "fouls_p90": 0.42,
+      "pass_accuracy": -0.38
+     },
+     "postes_playerank": {
+      "central FW": 120,
+      "left FW": 5,
+      "central MF": 3,
+      "right FW": 2
+     }
+    },
+    {
+     "index": 1,
+     "nom": "Attaquant de soutien",
+     "effectif": 100,
+     "moyennes": {
+      "passes_p90": 27.014,
+      "key_passes_p90": 0.384,
+      "crosses_p90": 1.904,
+      "shots_p90": 1.754,
+      "goals_p90": 0.168,
+      "assists_p90": 0.097,
+      "take_ons_p90": 2.357,
+      "duels_p90": 27.953,
+      "air_duels_p90": 5.036,
+      "interceptions_p90": 2.553,
+      "fouls_p90": 1.628,
+      "pass_accuracy": 75.528,
+      "duel_success": 35.57
+     },
+     "z_centroide": {
+      "passes_p90": 0.16,
+      "shots_p90": -0.83,
+      "goals_p90": -0.91,
+      "assists_p90": -0.27,
+      "take_ons_p90": 0.36,
+      "fouls_p90": 0.16,
+      "pass_accuracy": -0.09
+     },
+     "postes_playerank": {
+      "central FW": 45,
+      "left FW": 26,
+      "right FW": 14,
+      "central MF": 12
+     }
+    },
+    {
+     "index": 2,
+     "nom": "Attaquant créateur",
+     "effectif": 75,
+     "moyennes": {
+      "passes_p90": 37.11,
+      "key_passes_p90": 0.711,
+      "crosses_p90": 2.493,
+      "shots_p90": 2.931,
+      "goals_p90": 0.455,
+      "assists_p90": 0.24,
+      "take_ons_p90": 2.768,
+      "duels_p90": 23.093,
+      "air_duels_p90": 2.376,
+      "interceptions_p90": 2.047,
+      "fouls_p90": 0.908,
+      "pass_accuracy": 79.893,
+      "duel_success": 40.877
+     },
+     "z_centroide": {
+      "passes_p90": 1.08,
+      "shots_p90": 0.67,
+      "goals_p90": 0.46,
+      "assists_p90": 1.08,
+      "take_ons_p90": 0.68,
+      "fouls_p90": -0.93,
+      "pass_accuracy": 0.77
+     },
+     "postes_playerank": {
+      "central FW": 30,
+      "left FW": 25,
+      "right FW": 17,
+      "central MF": 3
+     }
+    }
+   ]
+  }
+ },
+ "card": {
+  "model_version": "profiling-1.0.0",
+  "variant": "footperf",
+  "features_order": [
+   "passes_p90",
+   "shots_p90",
+   "goals_p90",
+   "assists_p90",
+   "take_ons_p90",
+   "fouls_p90",
+   "pass_accuracy"
+  ],
+  "rates": [
+   "passes_p90",
+   "shots_p90",
+   "goals_p90",
+   "assists_p90",
+   "take_ons_p90",
+   "fouls_p90"
+  ],
+  "percents": [
+   "pass_accuracy"
+  ],
+  "roles": [
+   "DF",
+   "MD",
+   "FW"
+  ],
+  "k": 3,
+  "assignment": "centroide le plus proche (euclidien) dans l'espace normalise du poste (KMeans.predict)",
+  "atypical_rule": "distance > p99 des distances d'apprentissage du poste : profil atypique ; > p95 : avertissement",
+  "min_minutes": 900,
+  "min_matches": 10,
+  "names": {
+   "DF": [
+    "Défenseur sobre",
+    "Latéral offensif",
+    "Défenseur relanceur"
+   ],
+   "MD": [
+    "Milieu excentré percuteur",
+    "Milieu de construction",
+    "Milieu offensif décisif"
+   ],
+   "FW": [
+    "Avant-centre finisseur",
+    "Attaquant de soutien",
+    "Attaquant créateur"
+   ]
+  },
+  "versions": {
+   "python": "3.12.7",
+   "scikit-learn": "1.10.0",
+   "numpy": "2.5.5",
+   "pandas": "3.1.2",
+   "joblib": "1.6.0"
+  },
+  "data": "Wyscout / PlayeRank 2017/18, CC BY 4.0 (Pappalardo et al., 2019)",
+  "genere_le": "2026-12-27T19:59:25"
+ }
+}

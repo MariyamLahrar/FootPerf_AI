@@ -1,0 +1,60 @@
+{
+ "model_version": "profiling-1.0.0",
+ "variant": "footperf",
+ "features_order": [
+  "passes_p90",
+  "shots_p90",
+  "goals_p90",
+  "assists_p90",
+  "take_ons_p90",
+  "fouls_p90",
+  "pass_accuracy"
+ ],
+ "rates": [
+  "passes_p90",
+  "shots_p90",
+  "goals_p90",
+  "assists_p90",
+  "take_ons_p90",
+  "fouls_p90"
+ ],
+ "percents": [
+  "pass_accuracy"
+ ],
+ "roles": [
+  "DF",
+  "MD",
+  "FW"
+ ],
+ "k": 3,
+ "assignment": "centroide le plus proche (euclidien) dans l'espace normalise du poste (KMeans.predict)",
+ "atypical_rule": "distance > p99 des distances d'apprentissage du poste : profil atypique ; > p95 : avertissement",
+ "min_minutes": 900,
+ "min_matches": 10,
+ "names": {
+  "DF": [
+   "Défenseur sobre",
+   "Latéral offensif",
+   "Défenseur relanceur"
+  ],
+  "MD": [
+   "Milieu excentré percuteur",
+   "Milieu de construction",
+   "Milieu offensif décisif"
+  ],
+  "FW": [
+   "Avant-centre finisseur",
+   "Attaquant de soutien",
+   "Attaquant créateur"
+  ]
+ },
+ "versions": {
+  "python": "3.12.7",
+  "scikit-learn": "1.10.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "joblib": "1.6.0"
+ },
+ "data": "Wyscout / PlayeRank 2017/18, CC BY 4.0 (Pappalardo et al., 2019)",
+ "genere_le": "2026-12-27T19:59:25"
+}

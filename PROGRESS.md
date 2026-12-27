@@ -203,6 +203,29 @@ Résultats :
 Reprise : `ml\.venv\Scripts\python.exe -m ml.injury.tackle` (environ 9 min, permutations comprises),
 `-m ml.injury.soccermon_pain` (environ 2 min), puis `ml\notebooks\build_03_injury_risk.py` et `-m pytest ml\tests`.
 
+## Étape 10 — ML 3 : profilage des joueurs (branche `feature/ml-player-profiling`)
+
+Aucun accès à PostgreSQL, aucune migration. Documentation : [`docs/ml/ml3-profilage-joueurs.md`](docs/ml/ml3-profilage-joueurs.md).
+
+| Lot | Statut |
+|---|---|
+| Variables /90 sans redondance (Spearman > 0,8 retirées) ; variante FootPerf (7) et complète (13) ; log1p, bornage, standardisation | Terminé |
+| Grille KMeans / agglomératif / GMM × k = 2..8 × global et par poste ; règle de sélection fixée à l'avance (taille, stabilité, rang moyen) | Terminé |
+| Modèle retenu : KMeans k = 3 par poste (DF, MD, FW), variante FootPerf, 9 profils nommés après analyse | Terminé |
+| Fonction `assign_profile` (centroïde le plus proche, statuts hors domaine, distance non probabiliste) ; 7 tests | Terminé |
+
+Résultats :
+- Silhouettes faibles (0,18 à 0,23 par poste) : les styles forment un continuum. Stabilité KMeans élevée (ARI de 0,85
+  à 0,89).
+- Le clustering global retrouve surtout le poste (ARI avec le poste de 0,30) : le clustering par poste est retenu.
+- La variante FootPerf ne contient aucune variable défensive : son accord avec la variante complète est modéré
+  (ARI de 0,33 à 0,57).
+- Sur les 1 487 profils, la voie FootPerf reproduit exactement les clusters d'entraînement ; 17 profils sont
+  atypiques (au-delà du p99 des distances).
+
+Reprise : `ml\.venv\Scripts\python.exe -m ml.profiling.evaluate` (environ 3 min), `-m ml.profiling.train`, puis
+`ml\notebooks\build_04_profiling.py` et `-m pytest ml\tests`.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -317,7 +340,9 @@ Reprise : `ml\.venv\Scripts\python.exe -m ml.injury.tackle` (environ 9 min, perm
   venv backend, calcul de la forme d'équipe, réévaluation sur des données réelles du club.
 - Risque de blessure : intégration des indicateurs de vigilance (phase 12) ; un modèle ne sera envisageable qu'avec
   des blessures diagnostiquées du club en nombre suffisant.
-- Autres modèles IA (profilage, fatigue), recommandations et alertes intelligentes.
+- Profilage : intégration de `assign_profile` (phase 12) sur les `MatchPlayerStat` d'une période, avec la mention
+  « style statistique, pas une évaluation » ; profils gardiens et variables défensives FootPerf à définir.
+- Autres modèles IA (fatigue), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV

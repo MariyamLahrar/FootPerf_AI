@@ -1,0 +1,20 @@
+{
+ "genere_le": "2026-12-27T19:55:39",
+ "profils": 1487,
+ "postes": {
+  "DF": 598,
+  "MD": 584,
+  "FW": 305
+ },
+ "regle": {
+  "min_share": 0.05,
+  "min_stability": 0.6,
+  "min_k": 3,
+  "classement": "rang moyen silhouette, Davies-Bouldin, Calinski-Harabasz, stabilite"
+ },
+ "bootstrap": {
+  "n": 15,
+  "sous_echantillon": 0.8
+ },
+ "duree_s": 198.5
+}
