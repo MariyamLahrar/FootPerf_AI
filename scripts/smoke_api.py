@@ -158,7 +158,8 @@ if inj:
     check("medical: dossier detaille avec observations confidentielles", "confidential_notes" in J(req("GET",f"/staff-space/medical/injuries/{i0['id']}",token=medic)))
     check("coach: dossier medical -> 403", req("GET",f"/staff-space/medical/injuries/{i0['id']}",token=coach)[0]==403)
     pc=J(req("GET",f"/staff-space/players/{i0['player_id']}",token=coach))
-    check("coach: fiche joueur sans section medicale, motif « Raison médicale »", "medical" not in pc and pc["availability"]["label"] in ("Raison médicale","En reprise") and i0["injury_type"] not in json.dumps(pc, ensure_ascii=False))
+    # Le libelle depend de la date (absence de test eventuellement terminee) ; il ne doit jamais reveler la cause.
+    check("coach: fiche joueur sans section medicale, motif « Raison médicale »", "medical" not in pc and pc["availability"]["label"] in ("Raison médicale","En reprise","Disponible") and i0["injury_type"] not in json.dumps(pc, ensure_ascii=False))
     pm=J(req("GET",f"/staff-space/players/{i0['player_id']}",token=medic))
     check("medical: fiche joueur avec section medicale", isinstance(pm.get("medical"), list) and len(pm["medical"])>0)
     audit=J(req("GET","/staff-space/medical/audit",token=medic))

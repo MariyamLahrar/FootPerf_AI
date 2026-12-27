@@ -232,6 +232,30 @@ py -3.12 -m venv ml\.venv
 interdite ; Metrica : aucune licence formelle). Crédits : StatsBomb, Wyscout / Pappalardo et al.,
 SkillCorner, Metrica Sports, SoccerMon (Midoglu et al.), TACKLE.
 
+## KPI, sept dimensions et IPG (étape 7)
+
+Chaque joueur est évalué sur 7 dimensions :
+
+1. Technique
+2. Tactique
+3. Physique
+4. Charge physiologique
+5. Bien-être et état mental
+6. État médical et disponibilité
+7. Discipline
+
+Chaque dimension est notée sur 100 à partir des données PostgreSQL. Les notes s'appuient sur des
+centiles par poste (référentiels publics agrégés) ou sur des centiles internes à l'effectif.
+Une dimension sans données suffisantes est « Non évaluée », jamais 0.
+
+L'**IPG** (0–100) est la moyenne pondérée par poste des dimensions évaluées. Les pondérations
+sont provisoires. Le résultat est accompagné d'un taux de couverture et d'un niveau de confiance.
+Il n'est calculé qu'à partir de 60 % de couverture, et il est affiché « partiel » s'il manque des
+dimensions.
+
+Les dimensions qu'un profil STAFF n'est pas autorisé à voir sont masquées et exclues du calcul.
+Méthodologie, seuils et exemples chiffrés : [`docs/kpi-ipg.md`](docs/kpi-ipg.md).
+
 ## Sauvegardes et sécurité des données
 
 Git ne sauvegarde **pas** les données PostgreSQL. Procédures complètes, protections et limites :

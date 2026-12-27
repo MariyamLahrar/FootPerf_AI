@@ -260,7 +260,7 @@ async function staffInteractions(me, label) {
     await nav("/staff/comparaisons");
     await waitFor(`document.querySelectorAll('select[aria-label="Ajouter un joueur"] option').length > 2`, 15000);
     for (let i = 0; i < 2; i++) { const v = await ev(`document.querySelectorAll('select[aria-label="Ajouter un joueur"] option')[1].value`); await setValue('select[aria-label="Ajouter un joueur"]', v); await sleep(200); }
-    check(`${tag}: comparaison de deux joueurs (radar + tableau)`, await waitFor(`document.querySelectorAll(".compare-pick").length === 2 && document.querySelectorAll("canvas").length >= 2`, 15000));
+    check(`${tag}: comparaison de deux joueurs (radar + tableau)`, await waitFor(`document.querySelectorAll(".compare-pick").length === 2 && [...document.querySelectorAll(".data-table tbody tr")].some(tr => tr.innerText.startsWith("IPG")) && (document.querySelectorAll("canvas").length >= 2 || document.body.innerText.includes("Radar indisponible"))`, 15000));
     await sleep(500); await shot(`staff-${label}-comparison.png`);
     await nav("/staff/bien-etre");
     check(`${tag}: aucun acces au bien-etre`, await waitFor(`!!document.querySelector(".staff-locked")`));

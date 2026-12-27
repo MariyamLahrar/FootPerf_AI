@@ -99,7 +99,7 @@ variables, correspondance FootPerf, faisabilité des 4 modèles, limites.
 | Préparation reproductible de 6 sources (`scripts/datasets/prepare_*.py`, 20 tables, 337 variables documentées) | Terminé |
 | Notebook exploratoire exécuté (`ml/notebooks/01_exploration_datasets.ipynb`, 13 figures, 0 erreur) | Terminé |
 | Correspondance PostgreSQL / KPI / 7 dimensions / variables ML ; conception des 4 modèles ; limites | Terminé |
-| Entraînement des modèles | Phase 7, après validation |
+| Entraînement des modèles | Bloc ML, après validation de l'étape 7 |
 
 Reprise : `scripts\datasets\download_open_datasets.py --with-statsbomb-wc2022`, puis
 `ml\.venv\Scripts\python.exe scripts\datasets\prepare_all.py` et
@@ -122,6 +122,34 @@ Résultats clés de la préparation (27/12/2026) :
 - TACKLE : 230 observations, 20 lignes label 1 = 9 épisodes (8 joueurs) : insuffisant pour toute
   validation clinique ; ACWR > 2 observé pendant ou après les épisodes (causalité inverse).
 - Deux exécutions successives de `prepare_all.py` : 20 tables identiques (MD5).
+
+## Étape 7 — KPI, sept dimensions et IPG (branche `feature/kpi-ipg`)
+
+Aucune migration : l'IPG est calculé à la volée à partir des tables existantes. Méthodologie
+complète, référentiels, pondérations et exemples chiffrés : [`docs/kpi-ipg.md`](docs/kpi-ipg.md).
+
+| Lot | Statut |
+|---|---|
+| Moteur pur `services/ipg.py` : 4 méthodes de notation (référentiel, centile d'effectif, absolu, zone), 7 dimensions, IPG renormalisé, couverture, confiance | Terminé |
+| Référentiels agrégés par poste (Wyscout DF/MD/FW, SkillCorner PSV-99) exportés par `scripts/datasets/export_ipg_references.py` | Terminé |
+| Intégration aux données PostgreSQL (`player_space`), historique sur 6 fenêtres de 30 jours, classement par poste | Terminé |
+| Masquage par capacités : dimension `restricted` exclue de l'IPG (correction d'une fuite charge/bien-être vers l'analyste : performance, fiche 360, comparaison) | Terminé |
+| Endpoints PLAYER, STAFF (classement IPG) et ADMIN (classement, fiche joueur, méthodologie) | Terminé |
+| Interfaces : score, radar, statuts « Non évaluée », couverture, évolution, comparaison au poste (PLAYER, STAFF, ADMIN) | Terminé |
+| Tests : `test_kpi_ipg.py` (20 tests), suite complète de l'environnement de test | Terminé |
+| Validation des pondérations et seuils par le staff | À faire (provisoires, marqués expérimentaux) |
+
+Résultats (27/12/2026) :
+- Exemple de référence (milieu) : IPG 72,0, complet, couverture 100 %. Exemple réel en base de
+  test (défenseur central) : IPG 63,7, complet.
+- `run-tests.ps1` : pytest, smoke API et smoke UI (224/224) réussis ; base principale inchangée
+  (`changes: {}`, `lost: {}`).
+- Deux vérifications de smoke dépendaient de la date (absence médicale de test terminée le
+  23/12, plus aucune séance à venir) : vérification rendue indépendante de la date, sans perte
+  de contrôle de confidentialité. La page Entraînements du joueur ouvre l'historique quand
+  aucune séance n'est programmée.
+- Le radar de comparaison n'affiche plus de 0 fictif pour une dimension non notée : il est
+  remplacé par un message explicite s'il reste moins de trois dimensions communes.
 
 ## Journal
 
@@ -229,9 +257,10 @@ Résultats clés de la préparation (27/12/2026) :
 - Espace STAFF : seuils physiques individualisés validés par le préparateur (pour noter les
   dimensions « Physique » et « Charge physiologique »), import GPS multi-séances, export PDF
   avec graphiques avancés.
-- Espace PLAYER : IPG (percentiles et pondérations par poste), recommandations IA et
-  chatbot — prévus dans le bloc IA ; validation de seuils physiques par le staff pour noter
-  les dimensions « Physique » et « Charge physiologique ».
+- Espace PLAYER : recommandations IA et chatbot — prévus dans le bloc IA.
+- IPG : validation des pondérations provisoires et des seuils expérimentaux par le staff ;
+  KPI spécifiques aux gardiens ; recalibrage des référentiels sur l'effectif ; neutralisation
+  de l'ACWR pendant les coupures.
 - Prédictions IA (scikit-learn), recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
