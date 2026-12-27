@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { cartesian, radar, radarReady, shortDay, statLabels, statText } from "../../components/player/charts";
 import { RulesNote, scoreTone, SectionCard, TrendBadge } from "../../components/player/PlayerUI";
 import { dash, ExportButtons, positionText, StaffAvailabilityBadge, StaffGate, TeamSelect } from "../../components/staff/StaffUI";
+import { dimensionStatusLabel, IpgSection, UnscoredDimensionsNote } from "../../components/ipg/Ipg";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge, ResultPill } from "../../components/ui/Badge";
 import { Chart } from "../../components/ui/Chart";
@@ -277,19 +278,20 @@ function PlayerDetailContent() {
                 <div className="staff-two">
                   <SectionCard title="Sept dimensions" subtitle={`Période récente (${data.performance.period_days} j) comparée à la précédente`} className="staff-section">
                     {radarReady(data.performance.dimensions) ? <Chart height={300} option={radar(data.performance.dimensions)} /> : <EmptyState compact title="Radar indisponible" description="Moins de trois dimensions disposent de données suffisantes." />}
+                    <UnscoredDimensionsNote dimensions={data.performance.dimensions} />
                   </SectionCard>
                   <SectionCard title="Scores par dimension" className="staff-section">
                     <ul className="recent-list">
                       {data.performance.dimensions.map((d) => (
                         <li key={d.key}>
-                          <div><strong>{d.label}</strong><small>{d.available ? d.score_rule : "Données insuffisantes"}</small></div>
-                          {d.score !== null ? <Badge tone={scoreTone(d.score) === "navy" ? "navy" : scoreTone(d.score)}>{d.score.toFixed(0)}/100</Badge> : <span>—</span>}
+                          <div><strong>{d.label}</strong><small>{d.score_rule}</small></div>
+                          {d.score !== null ? <Badge tone={scoreTone(d.score) === "navy" ? "navy" : scoreTone(d.score)}>{d.score.toFixed(0)}/100</Badge> : <span className={`dimension-status${d.status === "restricted" ? " is-restricted" : ""}`}>{dimensionStatusLabel(d)}</span>}
                         </li>
                       ))}
                     </ul>
-                    <p className="muted-note">{data.performance.ipg.message}</p>
                   </SectionCard>
                 </div>
+                <IpgSection ipg={data.performance.ipg} dimensions={data.performance.dimensions} />
                 <RulesNote rules={data.performance.rules} />
               </div>
             )}

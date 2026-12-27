@@ -46,13 +46,14 @@ export function PlayerTrainingsPage() {
 }
 
 function TrainingsContent({ data }: { data: PlayerTrainings }) {
-  const [scope, setScope] = useState<Scope>(data.summary.pending_rpe > 0 ? "history" : "upcoming");
-  const [view, setView] = useState<"list" | "calendar">("list");
-  const [reporting, setReporting] = useState<TrainingItem | null>(null);
-  const s = data.summary;
   const now = Date.now();
   const upcoming = data.items.filter((i) => new Date(i.starts_at).getTime() >= now && i.status !== "cancelled");
   const history = data.items.filter((i) => !upcoming.includes(i)).reverse();
+  // Onglet initial : l'historique s'il reste un RPE a saisir ou si rien n'est programme.
+  const [scope, setScope] = useState<Scope>(data.summary.pending_rpe > 0 || (upcoming.length === 0 && history.length > 0) ? "history" : "upcoming");
+  const [view, setView] = useState<"list" | "calendar">("list");
+  const [reporting, setReporting] = useState<TrainingItem | null>(null);
+  const s = data.summary;
   const physical = data.items.filter((i) => i.attendance && i.attendance.distance_km !== null);
 
   const marks = useMemo(() => {

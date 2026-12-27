@@ -1,0 +1,25 @@
+/* IPG : composants partages (themes clair / sombre via les variables existantes). */
+.ipg-stack { display: flex; flex-direction: column; gap: 14px; }
+.ipg-summary { display: flex; flex-direction: column; gap: 10px; }
+.ipg-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.ipg-score { min-width: 104px; font-size: 44px; font-weight: 850; line-height: 1; letter-spacing: -0.02em; }
+.ipg-score small { margin-left: 2px; color: var(--text-4); font-size: 14px; font-weight: 650; }
+.ipg-none { color: var(--text-4); }
+.ipg-meta { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 220px; }
+.ipg-coverage { display: flex; flex-direction: column; gap: 4px; color: var(--text-3); font-size: 11px; }
+.ipg-coverage small { color: var(--text-4); }
+.ipg-message { margin: 0; color: var(--text-2); font-size: 12px; }
+.ipg-table td, .ipg-table th { font-size: 11px; }
+.ipg-formula svg, .ipg-kpi-notes svg, .muted-note svg { display: inline-block; vertical-align: -2px; }
+.ipg-kpi-notes { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; color: var(--text-3); font-size: 10px; }
+.ipg-filter { margin-bottom: 10px; }
+.ipg-filter .chip { border: 0; cursor: pointer; font-size: 10px; }
+.ipg-filter .chip:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 1px; }
+.dimension-status { padding: 3px 8px; border-radius: 999px; color: var(--muted); background: var(--surface-3); font-size: 10px; font-weight: 700; }
+.dimension-status.is-restricted { color: var(--violet-ink); background: var(--tint-violet); }
+.kpi-score-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.kpi-score-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 11px; }
+.kpi-score-list li small { grid-column: 1 / -1; color: var(--text-4); font-size: 9px; }
+.kpi-score-list li em { color: var(--amber-ink); font-style: normal; font-weight: 700; }
+.link-button { padding: 0; border: 0; color: var(--green-ink); background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }

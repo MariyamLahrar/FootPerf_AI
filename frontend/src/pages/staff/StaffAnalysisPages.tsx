@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { cartesian, radar, radarReady, shortDay, statLabels, statText } from "../../components/player/charts";
 import { RulesNote, scoreTone, SectionCard, TrendBadge } from "../../components/player/PlayerUI";
 import { dash, ExportButtons, PlayerLink, positionText, StaffGate, TeamSelect } from "../../components/staff/StaffUI";
+import { dimensionStatusLabel, IpgRankingTable, IpgSection, UnscoredDimensionsNote } from "../../components/ipg/Ipg";
 import { Badge } from "../../components/ui/Badge";
 import { Chart, CHART_COLORS, tooltipStyle } from "../../components/ui/Chart";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -194,15 +195,26 @@ function PerformanceContent() {
     enabled: Boolean(selected),
   });
   const data = query.data;
+  const ranking = useQuery({
+    queryKey: ["staff", "ipg-ranking", teamId, periodDays],
+    queryFn: () => staffApi.ipgRanking({ team_id: teamId, period_days: Number(periodDays) }),
+    placeholderData: keepPreviousData,
+  });
   return (
     <div className="module-page">
-      <PageHeader eyebrow="ANALYSE" title="Performances" description="Sept dimensions par joueur, période récente comparée à la précédente. Aucune note globale (IPG) n’est inventée." />
+      <PageHeader eyebrow="ANALYSE" title="Performances" description="Sept dimensions et indice de performance global (IPG) par joueur. Un IPG n’est publié qu’avec une couverture suffisante des données ; les dimensions non accessibles à votre profil en sont exclues." />
       <section className="panel-card filter-bar filter-bar-standalone" style={{ marginBottom: 14 }}>
         <TeamSelect value={teamId} onChange={(v) => { setTeamId(v); setPlayerId(""); }} />
         <SelectInput aria-label="Joueur" value={selected} options={playerOptions} onChange={(e) => setPlayerId(e.target.value)} />
         <SelectInput aria-label="Période" value={periodDays} options={[{ value: "30", label: "30 jours" }, { value: "45", label: "45 jours" }, { value: "90", label: "90 jours" }, { value: "180", label: "180 jours" }]} onChange={(e) => setPeriodDays(e.target.value)} />
         {selected && <Link className="btn btn-ghost" to={`/staff/joueurs/${selected}`}>Fiche 360°</Link>}
       </section>
+      <SectionCard title="Classement IPG" subtitle={`Joueurs de vos équipes, ${periodDays} derniers jours, par poste`} className="staff-section" >
+        <QueryState isLoading={ranking.isLoading} error={ranking.error} onRetry={() => void ranking.refetch()} label="Calcul des IPG">
+          {ranking.data && <IpgRankingTable rows={ranking.data.players} renderName={(r) => <button type="button" className="link-button" onClick={() => setPlayerId(r.player_id)}>{r.name}</button>} />}
+        </QueryState>
+      </SectionCard>
+      <div style={{ height: 14 }} />
       {!selected ? <section className="panel-card"><EmptyState title="Aucun joueur" description="Aucun joueur dans vos équipes." /></section> : (
         <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} label="Calcul des dimensions">
           {data && (
@@ -210,6 +222,7 @@ function PerformanceContent() {
               <div className="staff-two">
                 <SectionCard title="Radar des dimensions" subtitle={`Récente : ${data.periods.recent.filter(Boolean).map((d) => formatDate(d)).join(" → ")}`} className="staff-section">
                   {radarReady(data.dimensions) ? <Chart height={320} option={radar(data.dimensions)} /> : <EmptyState compact title="Radar indisponible" description="Moins de trois dimensions disposent de données suffisantes sur la période." />}
+                  <UnscoredDimensionsNote dimensions={data.dimensions} />
                 </SectionCard>
                 <SectionCard title="Points forts et axes de progression" className="staff-section">
                   <h4 className="sub-heading">Points forts</h4>
@@ -220,15 +233,15 @@ function PerformanceContent() {
                   <ul className="recent-list">
                     {data.best.map((b) => <li key={b.label}><div><strong>{b.label}</strong><small>{b.context} · {formatDate(b.date)}</small></div><Badge tone="green">{b.value}</Badge></li>)}
                   </ul>
-                  <p className="muted-note">{data.ipg.message}</p>
                 </SectionCard>
               </div>
+              <IpgSection ipg={data.ipg} dimensions={data.dimensions} />
               <div className="dimension-grid">
                 {data.dimensions.map((d) => (
                   <article key={d.key} className="panel-card dimension-card">
                     <div className="panel-heading">
                       <div><h3>{d.label}</h3><p>{d.score_rule}</p></div>
-                      {d.score !== null ? <Badge tone={scoreTone(d.score)}>{d.score.toFixed(0)}/100</Badge> : <span className="dimension-noscore">—</span>}
+                      {d.score !== null ? <Badge tone={scoreTone(d.score)}>{d.score.toFixed(0)}/100</Badge> : <span className={`dimension-status${d.status === "restricted" ? " is-restricted" : ""}`}>{dimensionStatusLabel(d)}</span>}
                     </div>
                     <ul className="indicator-list">
                       {d.indicators.map((i) => (
@@ -304,6 +317,8 @@ function ComparePlayers() {
   });
   const data = query.data;
   const labels = data?.players[0]?.dimensions.map((d) => d.label) ?? [];
+  // Radar : uniquement les dimensions notees pour TOUS les joueurs compares (jamais de zero a la place d'un manque).
+  const radarIndexes = labels.map((_, index) => index).filter((index) => data?.players.every((p) => p.dimensions[index]?.score !== null));
   const metricKeys = ["matches", "minutes", "goals", "assists", "goals_per90", "xg_per90", "pass_accuracy", "duel_success", "dribble_success", "defensive_actions_per90", "cards"];
   return (
     <div className="staff-stack">
@@ -328,16 +343,18 @@ function ComparePlayers() {
           {data && (
             <>
               <div className="staff-two">
-                <SectionCard title="Radar comparatif" subtitle="Dimensions notées sur 100 ; une dimension sans données reste vide" className="staff-section">
-                  <Chart
-                    height={340}
-                    option={{
-                      tooltip: { ...tooltipStyle },
-                      legend: { bottom: 0, textStyle: { color: "#64748B", fontSize: 11 } },
-                      radar: { indicator: labels.map((name) => ({ name, max: 100 })), radius: "62%", axisName: { color: "#334155", fontSize: 11 }, splitArea: { areaStyle: { color: ["#F8FAFC", "#FFFFFF"] } } },
-                      series: [{ type: "radar", data: data.players.map((p, i) => ({ name: p.name, value: p.dimensions.map((d) => d.score ?? 0), itemStyle: { color: CHART_COLORS[i] }, areaStyle: { opacity: 0.08 } })) }],
-                    }}
-                  />
+                <SectionCard title="Radar comparatif" subtitle="Dimensions notées pour tous les joueurs comparés (sur 100)" className="staff-section">
+                  {radarIndexes.length >= 3 ? (
+                    <Chart
+                      height={340}
+                      option={{
+                        tooltip: { ...tooltipStyle },
+                        legend: { bottom: 0, textStyle: { color: "#64748B", fontSize: 11 } },
+                        radar: { indicator: radarIndexes.map((index) => ({ name: labels[index], max: 100 })), radius: "62%", axisName: { color: "#334155", fontSize: 11 }, splitArea: { areaStyle: { color: ["#F8FAFC", "#FFFFFF"] } } },
+                        series: [{ type: "radar", data: data.players.map((p, i) => ({ name: p.name, value: radarIndexes.map((index) => p.dimensions[index].score as number), itemStyle: { color: CHART_COLORS[i] }, areaStyle: { opacity: 0.08 } })) }],
+                      }}
+                    />
+                  ) : <EmptyState compact title="Radar indisponible" description="Moins de trois dimensions sont notées pour l’ensemble des joueurs comparés." />}
                 </SectionCard>
                 <SectionCard title="Scores par dimension" className="staff-section">
                   <div className="table-scroll">
@@ -345,8 +362,14 @@ function ComparePlayers() {
                       <thead><tr><th>Dimension</th>{data.players.map((p) => <th key={p.player_id}>{p.name}</th>)}</tr></thead>
                       <tbody>
                         {labels.map((label, index) => (
-                          <tr key={label}><td>{label}</td>{data.players.map((p) => <td key={p.player_id}>{dash(p.dimensions[index]?.score, "", 0)}</td>)}</tr>
+                          <tr key={label}><td>{label}</td>{data.players.map((p) => {
+                            const d = p.dimensions[index];
+                            return <td key={p.player_id}>{d?.score !== null && d?.score !== undefined ? dash(d.score, "", 0) : <small className="cell-sub">{d ? dimensionStatusLabel(d) : "—"}</small>}</td>;
+                          })}</tr>
                         ))}
+                        <tr><td><strong>IPG</strong></td>{data.players.map((p) => (
+                          <td key={p.player_id}>{p.ipg.value !== null ? <strong>{dash(p.ipg.value, "", 0)}</strong> : "—"}<small className="cell-sub">{p.ipg.value !== null ? `${p.ipg.status === "complete" ? "complet" : "partiel"} · ${dash(p.ipg.coverage, " %", 0)}` : "non calculé"}</small></td>
+                        ))}</tr>
                       </tbody>
                     </table>
                   </div>

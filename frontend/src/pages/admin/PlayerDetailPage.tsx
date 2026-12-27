@@ -24,6 +24,8 @@ import {
   trainingTypeLabels,
 } from "../../lib/format";
 import { AvailabilityBadge, PlayerFormModal } from "./PlayersPage";
+import { dimensionStatusLabel, IpgSection, UnscoredDimensionsNote } from "../../components/ipg/Ipg";
+import { radar, radarReady } from "../../components/player/charts";
 
 type TabValue = "matches" | "trainings" | "absences";
 
@@ -124,6 +126,8 @@ export function PlayerDetailPage() {
               </div>
             )}
 
+            <AdminPlayerIpg playerId={id} />
+
             <section className="panel-card table-card">
               <div className="table-toolbar">
                 <Tabs<TabValue>
@@ -218,5 +222,34 @@ export function PlayerDetailPage() {
         )}
       </QueryState>
     </div>
+  );
+}
+
+/** Sept dimensions et IPG (45 derniers jours) : charge a part pour ne pas ralentir la fiche. */
+function AdminPlayerIpg({ playerId }: { playerId: string }) {
+  const query = useQuery({ queryKey: ["player", playerId, "ipg"], queryFn: () => adminApi.playerPerformance(playerId, 45) });
+  return (
+    <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()} label="Calcul de l’IPG">
+      {query.data && (
+        <>
+          <div className="dashboard-grid">
+            <section className="panel-card chart-card">
+              <div className="panel-heading"><div><h3>Sept dimensions</h3><p>45 derniers jours comparés aux 45 précédents</p></div></div>
+              {radarReady(query.data.dimensions) ? <Chart height={300} option={radar(query.data.dimensions)} /> : <EmptyState compact title="Radar indisponible" description="Moins de trois dimensions disposent de données suffisantes." />}
+              <UnscoredDimensionsNote dimensions={query.data.dimensions} />
+            </section>
+            <section className="panel-card">
+              <div className="panel-heading"><div><h3>Scores par dimension</h3><p>Sur 100 ; une dimension sans données suffisantes n’est pas notée</p></div></div>
+              <dl className="detail-list compact">
+                {query.data.dimensions.map((d) => (
+                  <div key={d.key}><dt>{d.label}</dt><dd>{d.score !== null ? `${Math.round(d.score)}/100` : dimensionStatusLabel(d)}</dd></div>
+                ))}
+              </dl>
+            </section>
+          </div>
+          <IpgSection ipg={query.data.ipg} dimensions={query.data.dimensions} />
+        </>
+      )}
+    </QueryState>
   );
 }

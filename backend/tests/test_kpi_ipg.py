@@ -173,6 +173,8 @@ def test_staff_dimensions_follow_profile_capabilities(api, staff_world):  # noqa
     hidden = [d for d in analyst["dimensions"] if d["status"] == "restricted"]
     assert all(d["indicators"] == [] and d["kpis"] == [] and d["score"] is None for d in hidden)
     assert all(w["wellness"] is None and w["load"] == 0 for w in analyst["weekly_series"])
+    sheet = api.get(f"/api/staff-space/players/{ids['me']}", headers=h["analyst"]).json()["performance"]
+    assert {d["key"]: d["status"] for d in sheet["dimensions"]}["wellbeing"] == "restricted"  # fiche 360 aussi
     coach = api.get(f"/api/staff-space/performance/players/{ids['me']}", headers=h["coach"]).json()
     assert {d["key"]: d["status"] for d in coach["dimensions"]}["wellbeing"] != "restricted"
     assert api.get(f"/api/staff-space/performance/players/{ids['me']}", headers=h["medical"]).status_code == 403

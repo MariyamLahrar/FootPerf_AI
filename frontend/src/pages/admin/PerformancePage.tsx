@@ -14,6 +14,7 @@ import { useSeasonOptions, useTeamOptions } from "../../hooks/useAdminOptions";
 import { adminApi } from "../../lib/adminApi";
 import { formatNumber, formatPercent, options, positionLabels } from "../../lib/format";
 import type { PerformanceRow } from "../../types";
+import { IpgRankingTable } from "../../components/ipg/Ipg";
 
 type SortKey = "minutes" | "goals" | "assists" | "pass_accuracy" | "duel_success" | "training_load" | "training_distance_km";
 const SORTS: Record<SortKey, string> = {
@@ -52,6 +53,11 @@ export function PerformancePage() {
   const query = useQuery({
     queryKey: ["performance", teamId, position, season, dateFrom, dateTo],
     queryFn: () => adminApi.performance({ team_id: teamId, position, season, date_from: dateFrom, date_to: dateTo }),
+    placeholderData: keepPreviousData,
+  });
+  const ranking = useQuery({
+    queryKey: ["performance", "ipg", teamId],
+    queryFn: () => adminApi.ipgRanking({ team_id: teamId }),
     placeholderData: keepPreviousData,
   });
   const rows = useMemo(
@@ -155,6 +161,15 @@ export function PerformancePage() {
             )}
           </section>
         </div>
+
+        <section className="panel-card table-card">
+          <div className="table-toolbar">
+            <div><h3>Classement IPG (45 derniers jours)</h3><p>Indice de performance global sur 100, par poste ; pondérations provisoires, publication à partir de 60 % de couverture.</p></div>
+          </div>
+          <QueryState isLoading={ranking.isLoading} error={ranking.error} onRetry={() => void ranking.refetch()} label="Calcul des IPG">
+            {ranking.data && <IpgRankingTable rows={ranking.data.players} renderName={(r) => <Link to={`/admin/joueurs/${r.player_id}`}>{r.name}</Link>} />}
+          </QueryState>
+        </section>
 
         <section className="panel-card table-card">
           <div className="table-toolbar">

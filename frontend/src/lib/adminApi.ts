@@ -1,4 +1,5 @@
 import { api } from "./api";
+import type { IpgRanking, Performance } from "./playerApi";
 import type {
   Absence,
   AdminDashboardData,
@@ -98,6 +99,8 @@ export const adminApi = {
 
   // Analyse
   performance: (params?: Params) => get<{ players: PerformanceRow[]; count: number }>("/performance/players", params),
+  ipgRanking: (params?: Params) => get<IpgRanking>("/performance/ipg", params),
+  playerPerformance: (id: string, periodDays = 45) => get<Performance>(`/performance/players/${id}`, { period_days: periodDays }),
   availability: (params?: Params) => get<AvailabilitySummary>("/availability/summary", params),
   absences: (params?: Params) => get<Absence[]>("/availability/absences", params),
   createAbsence: (body: unknown) => post<Absence>("/availability/absences", body),

@@ -239,6 +239,21 @@ export interface Indicator {
   trend: Trend;
 }
 
+export type DimensionStatus = "evaluated" | "not_evaluated" | "restricted";
+export type KpiMethod = "reference" | "team" | "absolute" | "zone";
+
+/** KPI note sur 100 : methode et regle explicites (centile de reference, effectif, pourcentage, zone). */
+export interface Kpi {
+  key: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  score: number | null;
+  method: KpiMethod;
+  rule: string;
+  experimental: boolean;
+}
+
 export interface Dimension {
   key: string;
   label: string;
@@ -247,12 +262,73 @@ export interface Dimension {
   score_rule: string | null;
   previous_score: number | null;
   available: boolean;
+  status: DimensionStatus;
+  kpis: Kpi[];
+  kpis_scored: number;
+  kpis_required: number;
+  kpis_total: number;
+  experimental: boolean;
+}
+
+export type IpgStatus = "complete" | "partial" | "not_computed";
+
+export interface IpgHistoryPoint {
+  start: string;
+  end: string;
+  value: number | null;
+  status: IpgStatus;
+  coverage: number;
+  confidence: string | null;
+  dimensions: Record<string, number | null>;
 }
 
 export interface Ipg {
   available: boolean;
   value: number | null;
   message: string;
+  status: IpgStatus;
+  role: string | null;
+  role_label?: string;
+  coverage: number;
+  confidence: "high" | "medium" | "low" | null;
+  confidence_label: string | null;
+  weights: Record<string, number>;
+  contributions: { key: string; label: string; score: number; weight: number; effective_weight: number; contribution: number }[];
+  missing: { key: string; label: string; status: DimensionStatus; weight: number }[];
+  min_coverage?: number;
+  min_performance_dimensions?: number;
+  previous_value: number | null;
+  previous_status: IpgStatus;
+  history: IpgHistoryPoint[];
+  history_window_days: number;
+  provisional_weights: boolean;
+  disclaimer: string;
+}
+
+export interface IpgRankingRow {
+  player_id: string;
+  name: string;
+  photo: string | null;
+  jersey_number: number | null;
+  team_name: string | null;
+  position: string;
+  position_group: string;
+  role: string | null;
+  ipg: number | null;
+  status: IpgStatus;
+  coverage: number;
+  confidence: string | null;
+  confidence_label: string | null;
+  dimensions: Record<string, number | null>;
+  dimension_status: Record<string, DimensionStatus>;
+  rank: number | null;
+  position_group_mean: number | null;
+}
+
+export interface IpgRanking {
+  period: string[];
+  players: IpgRankingRow[];
+  visible_dimensions: string[];
 }
 
 export interface Performance {
@@ -267,6 +343,8 @@ export interface Performance {
   weekly_series: WeekLoad[];
   rules: string[];
   ipg: Ipg;
+  position: string;
+  role: string | null;
 }
 
 export type GoalCategory = "technical" | "physical" | "attendance" | "wellness" | "other";
@@ -364,7 +442,7 @@ export interface PlayerDashboard {
     matches: StatLine[];
     weekly_load: WeekLoad[];
     wellness: { date: string; fatigue: number | null; score: number | null; sleep_hours: number | null }[];
-    dimensions: { key: string; label: string; score: number | null; previous_score: number | null }[];
+    dimensions: { key: string; label: string; score: number | null; previous_score: number | null; status: DimensionStatus }[];
   };
   next_match: Match | null;
   next_training: TrainingItem | null;

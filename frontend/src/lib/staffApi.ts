@@ -4,6 +4,7 @@ import { clean, type Params } from "./adminApi";
 import type {
   AcwrZone,
   Dimension,
+  IpgRanking,
   NotificationList,
   Performance,
   Recovery,
@@ -465,7 +466,8 @@ export interface CompareData {
     photo: string | null;
     jersey_number: number | null;
     totals: Record<string, number | null>;
-    dimensions: (Pick<Dimension, "key" | "label" | "score" | "score_rule"> & { indicators: { key: string; label: string; value: number | null; unit: string }[] })[];
+    dimensions: (Pick<Dimension, "key" | "label" | "score" | "score_rule" | "status"> & { indicators: { key: string; label: string; value: number | null; unit: string }[] })[];
+    ipg: { status: string; value: number | null; coverage: number; confidence: string | null; confidence_label: string | null; message: string };
   }[];
   rules: string[];
 }
@@ -688,6 +690,7 @@ export const staffApi = {
 
   statistics: (params: Params) => get<StatisticsData>("/statistics", params),
   performance: (id: string, periodDays: number) => get<Performance>(`/performance/players/${id}`, { period_days: periodDays }),
+  ipgRanking: (params: Params) => get<IpgRanking>("/performance/ipg", params),
   compare: async (ids: string[], params: Params) => {
     const search = new URLSearchParams();
     ids.forEach((id) => search.append("player_ids", id));

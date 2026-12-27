@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Award, Medal, Radar, Sparkles, Target, TrendingUp, Trophy } from "lucide-react";
+import { Award, History, Medal, Radar, Ruler, Sparkles, Target, TrendingUp, Trophy } from "lucide-react";
+import { dimensionStatusLabel, IpgHistoryChart, IpgSummary, PositionComparison, UnscoredDimensionsNote } from "../../components/ipg/Ipg";
 import { cartesian, radar, radarReady, shortDay } from "../../components/player/charts";
 import { PlayerQuery, ProgressBar, RulesNote, scoreTone, SectionCard, show, TrendBadge } from "../../components/player/PlayerUI";
 import { Chart } from "../../components/ui/Chart";
@@ -24,7 +25,7 @@ export function PlayerPerformancePage() {
       <PageHeader
         eyebrow="PERFORMANCES SPORTIVES"
         title="Mes performances"
-        description="Les 7 dimensions du suivi, période récente comparée à la précédente. Scores calculés par règles explicites, sans IA."
+        description="Les 7 dimensions du suivi et l’indice de performance global (IPG), période récente comparée à la précédente. Scores calculés par règles explicites, sans IA."
         actions={<Tabs<Period> value={period} onChange={setPeriod} tabs={[{ value: "30", label: "30 j" }, { value: "45", label: "45 j" }, { value: "90", label: "90 j" }]} />}
       />
       <PlayerQuery isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
@@ -45,6 +46,7 @@ function PerformanceContent({ data }: { data: Performance }) {
       <div className="perf-top">
         <SectionCard title="Profil de performance" icon={<Radar size={16} />} subtitle="Dimensions notées sur 100" className="chart-card">
           {radarReady(data.dimensions) ? <Chart height={320} option={radar(data.dimensions)} /> : <EmptyState compact title="Données insuffisantes" description="Au moins trois dimensions notées sont nécessaires." />}
+          <UnscoredDimensionsNote dimensions={data.dimensions} />
         </SectionCard>
         <div className="perf-side">
           <SectionCard title="Points forts" icon={<Award size={16} />}>
@@ -57,14 +59,23 @@ function PerformanceContent({ data }: { data: Performance }) {
               <ul className="tag-list">{data.improvements.map((s) => <li key={s.dimension} className="tag-bad"><strong>{s.dimension}</strong> {show(s.score, "/100")}<small>{s.rule}</small></li>)}</ul>
             ) : <p className="muted-note">Aucune dimension sous 50/100 sur la période.</p>}
           </SectionCard>
-          <SectionCard title="Indice de performance global" icon={<Sparkles size={16} />}>
-            <p className="muted-note">{data.ipg.message}</p>
+          <SectionCard title="Indice de performance global" icon={<Sparkles size={16} />} subtitle="Score sur 100, couverture et confiance">
+            <IpgSummary ipg={data.ipg} />
           </SectionCard>
         </div>
       </div>
 
       <div className="dimension-grid">
         {data.dimensions.map((d) => <DimensionCard key={d.key} dimension={d} />)}
+      </div>
+
+      <div className="chart-grid">
+        <SectionCard title="Évolution de l’IPG" icon={<History size={16} />} subtitle={`Fenêtres glissantes de ${data.ipg.history_window_days} jours`} className="chart-card">
+          <IpgHistoryChart ipg={data.ipg} />
+        </SectionCard>
+        <SectionCard title="Comparaison avec votre poste" icon={<Ruler size={16} />} subtitle="Centiles de vos KPI (50 = médiane du référentiel)" className="chart-card">
+          <PositionComparison dimensions={data.dimensions} roleLabel={data.ipg.role_label} />
+        </SectionCard>
       </div>
 
       <div className="chart-grid">
@@ -126,10 +137,17 @@ function DimensionCard({ dimension: d }: { dimension: Dimension }) {
     <article className={`panel-card dimension-card${d.available ? "" : " is-unavailable"}`}>
       <header>
         <h3>{d.label}</h3>
-        {d.score !== null ? <strong className={`dimension-score tone-${tone}`}>{show(d.score, "", 0)}<small>/100</small></strong> : <span className="dimension-noscore">Sans score</span>}
+        {d.score !== null ? <strong className={`dimension-score tone-${tone}`}>{show(d.score, "", 0)}<small>/100</small></strong> : <span className={`dimension-status${d.status === "restricted" ? " is-restricted" : ""}`}>{dimensionStatusLabel(d)}</span>}
       </header>
       {d.score !== null && <ProgressBar value={d.score} tone={tone} label={`Score ${d.label}`} />}
       {d.score !== null && d.previous_score !== null && <small className="dimension-prev">Période précédente : {show(d.previous_score, "/100", 0)}</small>}
+      {d.kpis.some((k) => k.score !== null) && (
+        <ul className="kpi-score-list" aria-label={`KPI notés : ${d.label}`}>
+          {d.kpis.filter((k) => k.score !== null).map((k) => (
+            <li key={k.key}><span>{k.label}{k.experimental && <em title="Seuil ou référentiel expérimental"> · exp.</em>}</span><strong>{show(k.score, "/100", 0)}</strong><small>{k.rule}</small></li>
+          ))}
+        </ul>
+      )}
       {!d.available ? (
         <p className="muted-note">Aucune donnée sur la période.</p>
       ) : (

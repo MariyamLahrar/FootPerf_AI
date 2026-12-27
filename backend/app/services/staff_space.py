@@ -467,7 +467,7 @@ def player_detail(db: Session, ctx: StaffContext, player_id: UUID) -> dict:
     }
     if ctx.can(Capability.VIEW_PERFORMANCE):
         result["statistics"] = player_space.statistics(db, player)
-        result["performance"] = player_space.performance(db, player)
+        result["performance"] = player_space.performance(db, player, visible=player_space.visible_dimensions(ctx.capabilities))
         result["sections"] += ["statistics", "performance", "matches"]
     training = player_space.trainings(db, player)
     if not ctx.can(Capability.VIEW_LOAD):

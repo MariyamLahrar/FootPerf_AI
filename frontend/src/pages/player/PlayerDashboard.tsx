@@ -188,7 +188,11 @@ function DashboardContent({ data }: { data: Data }) {
                 : []),
             ]}
           />
-          <p className="dash-note">{data.ipg.message}</p>
+          <p className="dash-note">
+            <strong>IPG : {data.ipg.value !== null ? `${show(data.ipg.value, "/100", 0)}` : "non calculé"}</strong>
+            {data.ipg.value !== null && <> · {data.ipg.status === "complete" ? "complet" : `partiel, couverture ${show(data.ipg.coverage, " %", 0)}`} · confiance {data.ipg.confidence_label?.toLowerCase()}</>}
+            {data.ipg.value === null && <> — {data.ipg.message}</>}
+          </p>
         </Panel>
 
         <Panel span={6} icon={Timer} title="Temps de jeu par match" subtitle="Minutes jouées et contributions (buts + passes décisives)" className="chart-card">
