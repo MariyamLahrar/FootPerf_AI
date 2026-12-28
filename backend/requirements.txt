@@ -12,6 +12,14 @@ pyjwt==2.10.1
 bcrypt==4.2.1
 httpx==0.28.1
 
+# Bloc IA (etape 12) : versions exactes des fiches de modeles ml/ (ne pas mettre a jour sans reentrainement)
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.10.0
+joblib==1.6.0
+threadpoolctl==3.8.0
+
 # Tests
 pytest==8.3.4
 pytest-cov==6.0.0

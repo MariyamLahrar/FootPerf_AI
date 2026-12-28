@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    ai,
     analytics,
     auth,
     dashboard,
@@ -18,5 +19,5 @@ from app.api.routes import (
 )
 
 api_router = APIRouter()
-for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports, player, staff_space):
+for module in (health, auth, dashboard, users, teams, staff, players, matches, trainings, analytics, reports, player, staff_space, ai):
     api_router.include_router(module.router)
