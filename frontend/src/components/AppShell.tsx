@@ -41,6 +41,7 @@ const roleLabels: Record<UserRole, string> = {
 export function AppShell() {
   const { user, signOut } = useAuth();
   const location = useLocation();
+  const onAssistantPage = location.pathname.endsWith("/assistant");
   const { theme, toggleTheme } = useTheme();
   useApplyTheme();
   // Preferences d'affichage conservees localement (navigateur).
@@ -354,8 +355,8 @@ export function AppShell() {
       {paletteOpen && (
         <CommandPalette role={user.role} home={home} sections={sections} canSearchPlayers={canSearchPlayers} onClose={() => setPaletteOpen(false)} />
       )}
-      {coachOpen && <CoachAssistant role={user.role} profile={staffContext.data?.member.profile ?? null} onClose={() => setCoachOpen(false)} />}
-      <button
+      {coachOpen && !onAssistantPage && <CoachAssistant role={user.role} onClose={() => setCoachOpen(false)} />}
+      {!onAssistantPage && <button
         className="coach-fab"
         aria-label={coachOpen ? "Fermer Coach Assistant" : "Ouvrir Coach Assistant"}
         aria-expanded={coachOpen}
@@ -363,8 +364,7 @@ export function AppShell() {
       >
         {coachOpen ? <X size={20} /> : <Sparkles size={20} />}
         <span>Coach Assistant</span>
-        {!coachOpen && <i className="coach-fab-dot" title="Non connecté (bloc IA)" />}
-      </button>
+      </button>}
     </div>
   );
 }

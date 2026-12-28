@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Bot, CheckCheck, CheckCircle2, KeyRound, Lock, LogOut, Mail, Phone, Shield, ShieldCheck, Sparkles, TriangleAlert, UserRound } from "lucide-react";
+import { CoachChat } from "../../components/assistant/CoachChat";
+import { Ban, CheckCheck, CheckCircle2, KeyRound, Lock, LogOut, Mail, Phone, Shield, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { PasswordForm } from "../../components/PasswordForm";
@@ -149,36 +150,25 @@ function AssistantContent() {
   const data = query.data;
   return (
     <div className="module-page">
-      <PageHeader eyebrow="ACCOMPAGNEMENT" title="Coach Assistant" description="Périmètre préparé pour le futur assistant. Aucune réponse n’est simulée dans cette version." />
-      <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-        {data && (
-          <div className="staff-stack">
-            <section className="panel-card assistant-banner">
-              <span className="coach-icon"><Bot size={20} /></span>
-              <div>
-                <h1>Assistant non connecté</h1>
-                <p>{data.message}</p>
-                <div className="chip-list"><span className="chip">{data.profile_label}</span>{data.teams.map((t) => <span key={t} className="chip">{t}</span>)}</div>
-              </div>
-            </section>
-            <div className="staff-two-even">
-              <SectionCard title="Données autorisées" icon={<CheckCircle2 size={15} />} subtitle="L’assistant ne pourra utiliser que ces données" className="staff-section">
-                <ul className="capability-list">{data.allowed.map((a) => <li key={a.key}><CheckCircle2 size={15} /> {a.label}</li>)}</ul>
-              </SectionCard>
-              <SectionCard title="Données exclues" icon={<Ban size={15} />} subtitle="Jamais transmises à l’assistant pour votre profil" className="staff-section">
-                <ul className="capability-list">{data.forbidden.map((a) => <li key={a.key}><Lock size={15} color="#94a3b8" /> {a.label}</li>)}</ul>
-              </SectionCard>
-            </div>
-            <SectionCard title="Exemples de questions prévues" icon={<Sparkles size={15} />} className="staff-section">
-              <div className="chip-list" style={{ marginTop: 10 }}>{data.suggestions.map((s) => <span key={s} className="chip">{s}</span>)}</div>
-              <div className="assistant-disabled" style={{ marginTop: 14 }}>
-                <input className="input" disabled placeholder="Le Coach Assistant sera disponible avec le bloc IA (modèle local)." aria-label="Question (désactivé)" />
-              </div>
-            </SectionCard>
-            <RulesNote rules={data.rules} title="Règles du futur assistant" />
-          </div>
-        )}
-      </QueryState>
+      <PageHeader eyebrow="ACCOMPAGNEMENT" title="Coach Assistant" description="Assistant local (Ollama, qwen2.5:3b), limité à votre profil et à vos équipes affectées." />
+      <div className="assistant-page-grid">
+        <CoachChat variant="page" />
+        <div className="staff-stack">
+          <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
+            {data && (
+              <>
+                <SectionCard title="Données autorisées" icon={<CheckCircle2 size={15} />} subtitle={`${data.profile_label} · ${data.teams.join(", ") || "aucune équipe"}`} className="staff-section">
+                  <ul className="capability-list">{data.allowed.map((a) => <li key={a.key}><CheckCircle2 size={15} /> {a.label}</li>)}</ul>
+                </SectionCard>
+                <SectionCard title="Données exclues" icon={<Ban size={15} />} subtitle="Jamais transmises à l’assistant pour votre profil" className="staff-section">
+                  <ul className="capability-list">{data.forbidden.map((a) => <li key={a.key}><Lock size={15} color="#94a3b8" /> {a.label}</li>)}</ul>
+                </SectionCard>
+                <RulesNote rules={data.rules} title="Règles de l’assistant" />
+              </>
+            )}
+          </QueryState>
+        </div>
+      </div>
     </div>
   );
 }
