@@ -226,6 +226,28 @@ Résultats :
 Reprise : `ml\.venv\Scripts\python.exe -m ml.profiling.evaluate` (environ 3 min), `-m ml.profiling.train`, puis
 `ml\notebooks\build_04_profiling.py` et `-m pytest ml\tests`.
 
+## Étape 11 — ML 4 : détection d'écarts de fatigue (branche `feature/ml-fatigue-detection`)
+
+Aucun accès à PostgreSQL, aucune migration. Documentation : [`docs/ml/ml4-detection-fatigue.md`](docs/ml/ml4-detection-fatigue.md).
+
+| Lot | Statut |
+|---|---|
+| Écarts robustes à la référence individuelle passée (28 j, au moins 7 réponses, plancher car MAD nulle dans 74-83 % des fenêtres 1-5), charge jusqu'à la veille | Terminé |
+| Comparaison z robuste (norme, max), Isolation Forest, LOF novelty, One-Class SVM ; apprentissage 2020, test 2021, 13 joueuses jamais vues ; stabilité, accord, cohérence, sensibilité | Terminé |
+| Détecteur retenu : norme des z robustes, seuils p95 = 5,07 et p99 = 6,66 (2020) ; aucun modèle sauvegardé (pas justifié) | Terminé |
+| Fonction FootPerf `detect_fatigue_anomaly` (réutilise les règles de charge de la phase 9, facteurs expliqués, statuts hors domaine, sans probabilité) ; 9 tests | Terminé |
+
+Résultats (test 2021) :
+- Norme des z robustes : 4,9 % d'alertes (joueuses vues) et 5,8 % (jamais vues) ; stabilité de 0,98.
+- Readiness, non utilisée en entrée : z moyen de −1,25 les jours d'alerte contre −0,17 les autres jours.
+- Aucun lien avec les douleurs déclarées (6,4 % d'alertes pour un taux de base d'environ 5 %).
+- Modèles globaux moins stables (Isolation Forest 0,78, LOF 0,70) et alertes concentrées sur certaines joueuses
+  (jusqu'à 31 % de leurs jours).
+- Une alerte est un écart statistique à l'habitude, pas une fatigue physiologique.
+
+Reprise : `ml\.venv\Scripts\python.exe -m ml.fatigue.evaluate` (environ 4 min), `-m ml.fatigue.figures`, puis
+`ml\notebooks\build_05_fatigue.py` et `-m pytest ml\tests`.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -342,7 +364,9 @@ Reprise : `ml\.venv\Scripts\python.exe -m ml.profiling.evaluate` (environ 3 min)
   des blessures diagnostiquées du club en nombre suffisant.
 - Profilage : intégration de `assign_profile` (phase 12) sur les `MatchPlayerStat` d'une période, avec la mention
   « style statistique, pas une évaluation » ; profils gardiens et variables défensives FootPerf à définir.
-- Autres modèles IA (fatigue), recommandations et alertes intelligentes.
+- Détection de fatigue : intégration de `detect_fatigue_anomaly` (phase 12) avec affichage des facteurs ; suivi du
+  taux d'alertes réel de l'effectif (seuils issus de SoccerMon).
+- Recommandations et alertes intelligentes.
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV

@@ -1,0 +1,29 @@
+{
+ "detecteur": "robust_z_norm",
+ "variables_z": [
+  "fatigue_z",
+  "mood_z",
+  "sleep_duration_h_z",
+  "sleep_quality_z",
+  "soreness_z",
+  "stress_z",
+  "load_z"
+ ],
+ "fenetre_jours": 28,
+ "historique_min": 7,
+ "historique_charge_min": 5,
+ "planchers": {
+  "fatigue": 0.5,
+  "mood": 0.5,
+  "sleep_duration_h": 0.5,
+  "sleep_quality": 0.5,
+  "soreness": 0.5,
+  "stress": 0.5,
+  "readiness": 0.5,
+  "load": 0.1
+ },
+ "seuil_ecart_inhabituel_p95": 5.07,
+ "seuil_ecart_marque_p99": 6.66,
+ "facteur_contributif_z": 2.0,
+ "source": "SoccerMon 2020 (apprentissage), lignes completes"
+}

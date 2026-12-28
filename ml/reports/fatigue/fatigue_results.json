@@ -1,0 +1,281 @@
+{
+ "meta": {
+  "lignes_apprentissage": 6688,
+  "lignes_test": 9092,
+  "joueuses_apprentissage": 36,
+  "joueuses_test": 48,
+  "joueuses_test_jamais_vues": 13,
+  "lignes_test_jamais_vues": 1387,
+  "variables": [
+   "fatigue_z",
+   "mood_z",
+   "sleep_duration_h_z",
+   "sleep_quality_z",
+   "soreness_z",
+   "stress_z",
+   "load_z",
+   "log_acwr",
+   "monotony"
+  ],
+  "taux_cible": 0.05,
+  "configuration": {
+   "detecteur": "robust_z_norm",
+   "variables_z": [
+    "fatigue_z",
+    "mood_z",
+    "sleep_duration_h_z",
+    "sleep_quality_z",
+    "soreness_z",
+    "stress_z",
+    "load_z"
+   ],
+   "fenetre_jours": 28,
+   "historique_min": 7,
+   "historique_charge_min": 5,
+   "planchers": {
+    "fatigue": 0.5,
+    "mood": 0.5,
+    "sleep_duration_h": 0.5,
+    "sleep_quality": 0.5,
+    "soreness": 0.5,
+    "stress": 0.5,
+    "readiness": 0.5,
+    "load": 0.1
+   },
+   "seuil_ecart_inhabituel_p95": 5.07,
+   "seuil_ecart_marque_p99": 6.66,
+   "facteur_contributif_z": 2.0,
+   "source": "SoccerMon 2020 (apprentissage), lignes completes"
+  }
+ },
+ "detecteurs": [
+  {
+   "modele": "robust_z",
+   "douleur_2020_2021_jours": 109,
+   "douleur_2020_2021_taux_alerte": 0.06422018348623854,
+   "douleur_2020_2021_alertes": 7,
+   "seuil": 5.068122164446072,
+   "temps_s": 0.0,
+   "stabilite_jaccard": 0.9796725107124512,
+   "stabilite_jaccard_min": 0.9565217391304348,
+   "taux_alertes": 0.050813902331720194,
+   "taux_joueuses_vues": 0.04944841012329656,
+   "taux_joueuses_jamais_vues": 0.058399423215573176,
+   "taux_par_joueuse_mediane": 0.04470948827292111,
+   "taux_par_joueuse_max": 0.14285714285714285,
+   "joueuses_sans_alerte": 3,
+   "persistance_alerte_suivante": 0.13596491228070176,
+   "readiness_z_moyen_alerte": -1.25252369525943,
+   "readiness_z_moyen_sans_alerte": -0.16529619233445372,
+   "part_readiness_basse_alerte": 0.36363636363636365,
+   "part_readiness_basse_sans_alerte": 0.14267501159017154,
+   "taux_douleur_alerte": 0.0,
+   "taux_douleur_sans_alerte": 0.0008111239860950173,
+   "part_alertes_explicables_z2": 1.0,
+   "facteur_dominant": {
+    "sleep_duration_h_z": 0.294,
+    "sleep_quality_z": 0.177,
+    "load_z": 0.175,
+    "fatigue_z": 0.149,
+    "mood_z": 0.102,
+    "soreness_z": 0.054,
+    "stress_z": 0.048
+   }
+  },
+  {
+   "modele": "robust_z_max",
+   "douleur_2020_2021_jours": 109,
+   "douleur_2020_2021_taux_alerte": 0.03669724770642202,
+   "douleur_2020_2021_alertes": 4,
+   "seuil": 4.0,
+   "temps_s": 0.0,
+   "stabilite_jaccard": 1.0,
+   "stabilite_jaccard_min": 1.0,
+   "taux_alertes": 0.029586449626044873,
+   "taux_joueuses_vues": 0.02946138870863076,
+   "taux_joueuses_jamais_vues": 0.03028118240807498,
+   "taux_par_joueuse_mediane": 0.02528449047436389,
+   "taux_par_joueuse_max": 0.09615384615384616,
+   "joueuses_sans_alerte": 3,
+   "persistance_alerte_suivante": 0.07575757575757576,
+   "readiness_z_moyen_alerte": -0.993035945593419,
+   "readiness_z_moyen_sans_alerte": -0.1969974861474769,
+   "part_readiness_basse_alerte": 0.31970260223048325,
+   "part_readiness_basse_sans_alerte": 0.1488493368098855,
+   "taux_douleur_alerte": 0.0,
+   "taux_douleur_sans_alerte": 0.0007933809361895047,
+   "part_alertes_explicables_z2": 1.0,
+   "facteur_dominant": {
+    "sleep_duration_h_z": 0.524,
+    "load_z": 0.372,
+    "soreness_z": 0.033,
+    "sleep_quality_z": 0.03,
+    "stress_z": 0.022,
+    "fatigue_z": 0.011,
+    "mood_z": 0.007
+   }
+  },
+  {
+   "modele": "isolation_forest",
+   "douleur_2020_2021_jours": 109,
+   "douleur_2020_2021_taux_alerte": 0.06422018348623854,
+   "douleur_2020_2021_alertes": 7,
+   "seuil": 0.5087387830540961,
+   "temps_s": 1.93,
+   "stabilite_jaccard": 0.7811104738174157,
+   "stabilite_jaccard_min": 0.7718631178707225,
+   "taux_alertes": 0.05048394192696876,
+   "taux_joueuses_vues": 0.047890979883192734,
+   "taux_joueuses_jamais_vues": 0.06488824801730353,
+   "taux_par_joueuse_mediane": 0.03531746031746032,
+   "taux_par_joueuse_max": 0.20398009950248755,
+   "joueuses_sans_alerte": 2,
+   "persistance_alerte_suivante": 0.22587719298245615,
+   "readiness_z_moyen_alerte": -1.0633532467300912,
+   "readiness_z_moyen_sans_alerte": -0.17573425494408657,
+   "part_readiness_basse_alerte": 0.3289760348583878,
+   "part_readiness_basse_sans_alerte": 0.1445950643030935,
+   "taux_douleur_alerte": 0.0,
+   "taux_douleur_sans_alerte": 0.0008108421174562725,
+   "part_alertes_explicables_z2": 0.9978213507625272,
+   "facteur_dominant": {
+    "fatigue_z": 0.237,
+    "sleep_duration_h_z": 0.214,
+    "sleep_quality_z": 0.183,
+    "mood_z": 0.155,
+    "load_z": 0.094,
+    "soreness_z": 0.076,
+    "stress_z": 0.041
+   }
+  },
+  {
+   "modele": "lof",
+   "douleur_2020_2021_jours": 109,
+   "douleur_2020_2021_taux_alerte": 0.06422018348623854,
+   "douleur_2020_2021_alertes": 7,
+   "seuil": 1.6121392827031091,
+   "temps_s": 5.14,
+   "stabilite_jaccard": 0.6976431257116088,
+   "stabilite_jaccard_min": 0.6322489391796322,
+   "taux_alertes": 0.06467223933128025,
+   "taux_joueuses_vues": 0.0626865671641791,
+   "taux_joueuses_jamais_vues": 0.07570295602018745,
+   "taux_par_joueuse_mediane": 0.0481812909105974,
+   "taux_par_joueuse_max": 0.23076923076923078,
+   "joueuses_sans_alerte": 0,
+   "persistance_alerte_suivante": 0.2089041095890411,
+   "readiness_z_moyen_alerte": -0.4533663818510902,
+   "readiness_z_moyen_sans_alerte": -0.20445331241391226,
+   "part_readiness_basse_alerte": 0.195578231292517,
+   "part_readiness_basse_sans_alerte": 0.15102328863796755,
+   "taux_douleur_alerte": 0.003401360544217687,
+   "taux_douleur_sans_alerte": 0.0005879586077140169,
+   "part_alertes_explicables_z2": 0.7585034013605442,
+   "facteur_dominant": {
+    "sleep_duration_h_z": 0.221,
+    "load_z": 0.209,
+    "fatigue_z": 0.194,
+    "soreness_z": 0.156,
+    "sleep_quality_z": 0.128,
+    "mood_z": 0.065,
+    "stress_z": 0.027
+   }
+  },
+  {
+   "modele": "ocsvm",
+   "douleur_2020_2021_jours": 109,
+   "douleur_2020_2021_taux_alerte": 0.06422018348623854,
+   "douleur_2020_2021_alertes": 7,
+   "seuil": -5.696714900296789e-06,
+   "temps_s": 1.9,
+   "stabilite_jaccard": 0.9024597627936497,
+   "stabilite_jaccard_min": 0.8776758409785933,
+   "taux_alertes": 0.06456225252969644,
+   "taux_joueuses_vues": 0.06125892277741726,
+   "taux_joueuses_jamais_vues": 0.0829127613554434,
+   "taux_par_joueuse_mediane": 0.051355441505461244,
+   "taux_par_joueuse_max": 0.3076923076923077,
+   "joueuses_sans_alerte": 0,
+   "persistance_alerte_suivante": 0.25689655172413794,
+   "readiness_z_moyen_alerte": -0.754976466362445,
+   "readiness_z_moyen_sans_alerte": -0.18366109713239656,
+   "part_readiness_basse_alerte": 0.2674616695059625,
+   "part_readiness_basse_sans_alerte": 0.1460660943196519,
+   "taux_douleur_alerte": 0.0,
+   "taux_douleur_sans_alerte": 0.0008230452674897119,
+   "part_alertes_explicables_z2": 0.9914821124361158,
+   "facteur_dominant": {
+    "sleep_duration_h_z": 0.221,
+    "fatigue_z": 0.198,
+    "sleep_quality_z": 0.175,
+    "mood_z": 0.152,
+    "load_z": 0.124,
+    "soreness_z": 0.082,
+    "stress_z": 0.048
+   }
+  }
+ ],
+ "accord": [
+  {
+   "a": "robust_z",
+   "b": "robust_z_max",
+   "jaccard": 0.4166666666666667,
+   "spearman_scores": 0.9036787575428029
+  },
+  {
+   "a": "robust_z",
+   "b": "isolation_forest",
+   "jaccard": 0.4712460063897764,
+   "spearman_scores": 0.8617635942977953
+  },
+  {
+   "a": "robust_z",
+   "b": "lof",
+   "jaccard": 0.164079822616408,
+   "spearman_scores": 0.3442020979143959
+  },
+  {
+   "a": "robust_z",
+   "b": "ocsvm",
+   "jaccard": 0.43306010928961747,
+   "spearman_scores": 0.783646787893911
+  },
+  {
+   "a": "robust_z_max",
+   "b": "isolation_forest",
+   "jaccard": 0.1723027375201288,
+   "spearman_scores": 0.733397929633612
+  },
+  {
+   "a": "robust_z_max",
+   "b": "lof",
+   "jaccard": 0.11298701298701298,
+   "spearman_scores": 0.28513374028759125
+  },
+  {
+   "a": "robust_z_max",
+   "b": "ocsvm",
+   "jaccard": 0.19553072625698323,
+   "spearman_scores": 0.6980098750455888
+  },
+  {
+   "a": "isolation_forest",
+   "b": "lof",
+   "jaccard": 0.19112627986348124,
+   "spearman_scores": 0.5025312930095962
+  },
+  {
+   "a": "isolation_forest",
+   "b": "ocsvm",
+   "jaccard": 0.533724340175953,
+   "spearman_scores": 0.9363094376413955
+  },
+  {
+   "a": "lof",
+   "b": "ocsvm",
+   "jaccard": 0.29405286343612336,
+   "spearman_scores": 0.5468999627677086
+  }
+ ],
+ "duree_s": 217.1
+}
