@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, HeartPulse, LayoutGrid, List, Lock, Ruler, Search, Shield, Stethoscope, Weight } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { AiPlayerPanel } from "../../components/ai/AiInsights";
 import { cartesian, radar, radarReady, shortDay, statLabels, statText } from "../../components/player/charts";
 import { RulesNote, scoreTone, SectionCard, TrendBadge } from "../../components/player/PlayerUI";
 import { dash, ExportButtons, positionText, StaffAvailabilityBadge, StaffGate, TeamSelect } from "../../components/staff/StaffUI";
@@ -158,7 +159,7 @@ function PlayersContent() {
 }
 
 // ------------------------------------------------------------------ fiche 360
-type DetailTab = "profile" | "statistics" | "performance" | "trainings" | "wellness" | "recovery" | "medical";
+type DetailTab = "profile" | "statistics" | "performance" | "trainings" | "wellness" | "recovery" | "medical" | "ai";
 
 const sectionLabels: Record<DetailTab, string> = {
   profile: "Profil",
@@ -168,6 +169,7 @@ const sectionLabels: Record<DetailTab, string> = {
   wellness: "Bien-être",
   recovery: "Récupération",
   medical: "Médical",
+  ai: "Analyse IA",
 };
 
 export function StaffPlayerDetailPage() {
@@ -184,7 +186,13 @@ function PlayerDetailContent() {
   const [tab, setTab] = useState<DetailTab>("profile");
   const query = useQuery({ queryKey: ["staff", "player", id], queryFn: () => staffApi.player(id) });
   const data = query.data;
-  const tabs = data ? (["profile", ...(["statistics", "performance", "trainings", "wellness", "recovery", "medical"] as DetailTab[]).filter((key) => data[key as keyof typeof data] !== undefined)] as DetailTab[]) : [];
+  // onglet IA : profils ayant au moins un module (le serveur filtre les modules et revérifie l'accès)
+  const aiAllowed = can("view_performance") || (can("view_load") && can("view_wellness"));
+  const tabs = data ? ([
+    "profile",
+    ...(["statistics", "performance", "trainings", "wellness", "recovery", "medical"] as DetailTab[]).filter((key) => data[key as keyof typeof data] !== undefined),
+    ...(aiAllowed ? (["ai"] as DetailTab[]) : []),
+  ] as DetailTab[]) : [];
 
   return (
     <div className="module-page">
@@ -394,6 +402,8 @@ function PlayerDetailContent() {
                 <RulesNote rules={data.recovery.rules} />
               </div>
             )}
+
+            {tab === "ai" && aiAllowed && <AiPlayerPanel playerId={data.player.id} scope="staff" />}
 
             {tab === "medical" && data.medical && (
               <SectionCard title="Dossiers médicaux" icon={<Stethoscope size={15} />} subtitle="Accès réservé au staff médical — chaque consultation est tracée" className="staff-section">

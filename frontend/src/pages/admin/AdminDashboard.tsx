@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AiAdminOverviewCard } from "../../components/ai/AiInsights";
 import { BarChart, DonutChart } from "../../components/charts";
 import { DashHero, DashSkeleton, FormStrip, Panel, PanelLink, QuickActions, Segmented, type QuickAction } from "../../components/dashboard/Dash";
 import { Chart, axisStyle, tooltipStyle } from "../../components/ui/Chart";
@@ -318,6 +319,9 @@ export function AdminDashboard() {
                     <EmptyState compact title="Aucune activité" description="Les actions des administrateurs apparaîtront ici." />
                   )}
                 </Panel>
+              </div>
+              <div className="ai-dashboard-slot">
+                <AiAdminOverviewCard />
               </div>
             </>
           )}

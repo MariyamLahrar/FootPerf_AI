@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronRight, Shield } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AiTeamOverviewCard } from "../../components/ai/AiInsights";
 import { DashHero, DashSkeleton, greeting } from "../../components/dashboard/Dash";
 import { StaffGate } from "../../components/staff/StaffUI";
 import { Badge } from "../../components/ui/Badge";
@@ -112,6 +113,9 @@ function DashboardContent() {
               ) : (
                 <CoachDashboard data={data} filters={filters} />
               )}
+              <div className="ai-dashboard-slot">
+                <AiTeamOverviewCard teamId={teamId || undefined} />
+              </div>
             </div>
           )}
         </QueryState>

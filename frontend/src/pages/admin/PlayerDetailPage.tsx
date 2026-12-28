@@ -1,3 +1,4 @@
+import { AiPlayerPanel } from "../../components/ai/AiInsights";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Footprints, Goal, Lock, Pencil, Route, Timer, Zap } from "lucide-react";
@@ -128,6 +129,8 @@ export function PlayerDetailPage() {
 
             <AdminPlayerIpg playerId={id} />
 
+            <AdminPlayerAi playerId={id} />
+
             <section className="panel-card table-card">
               <div className="table-toolbar">
                 <Tabs<TabValue>
@@ -251,5 +254,24 @@ function AdminPlayerIpg({ playerId }: { playerId: string }) {
         </>
       )}
     </QueryState>
+  );
+}
+
+/** Analyse IA calculee a la demande (chargement des modeles au premier appel). */
+function AdminPlayerAi({ playerId }: { playerId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="panel-card">
+      <div className="section-heading">
+        <div>
+          <h2>Analyse IA</h2>
+          <p>Profil de jeu, écarts de fatigue, vigilance, estimation expérimentale et recommandations (aucune donnée médicale).</p>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)}>
+          {open ? "Masquer" : "Afficher l’analyse IA"}
+        </button>
+      </div>
+      {open && <AiPlayerPanel playerId={playerId} scope="admin" />}
+    </section>
   );
 }
