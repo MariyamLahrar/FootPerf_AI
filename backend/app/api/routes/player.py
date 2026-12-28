@@ -195,7 +195,7 @@ def read_one(notification_id: UUID, user: PlayerUser, db: DbSession) -> dict:
 def get_assistant(user: PlayerUser, db: DbSession) -> dict:
     player_space.current_player(db, user)
     return {
-        "available": False,
-        "message": "Le chatbot intelligent sera intégré dans le bloc IA. Aucune réponse n'est simulée.",
+        "available": True,
+        "message": "Coach Assistant local (Ollama, qwen2.5:3b) limité à vos propres données : /api/assistant.",
         "scopes": list(ALLOWED_SCOPES),
     }

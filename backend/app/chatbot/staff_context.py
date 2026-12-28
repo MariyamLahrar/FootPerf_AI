@@ -1,4 +1,4 @@
-"""Perimetre autorise du futur Coach Assistant STAFF (bloc IA).
+"""Perimetre autorise du Coach Assistant STAFF (affiche sur la page Coach Assistant).
 
 Le chatbot STAFF recevra UNIQUEMENT les domaines de donnees autorises par le profil interne
 (matrice ``PROFILE_CAPABILITIES``) et limites aux equipes affectees. Il n'aura jamais acces
@@ -7,6 +7,7 @@ langage n'est effectue a ce stade et aucune reponse n'est simulee.
 """
 from sqlalchemy.orm import Session
 
+from app.chatbot.assistant import SUGGESTIONS as ASSISTANT_SUGGESTIONS
 from app.permissions.scopes import PROFILE_LABELS, Capability
 from app.permissions.staff_context import StaffContext
 from app.services.staff_space import context as staff_context_summary
@@ -20,27 +21,25 @@ DOMAINS = [
     (Capability.VIEW_MEDICAL, "medical", "Dossiers médicaux détaillés"),
 ]
 
-SUGGESTIONS = {
-    "coach": ["Résume l'état de mon équipe avant le prochain match", "Quels joueurs sont disponibles ce week-end ?"],
-    "physical_trainer": ["Quels joueurs ont un ACWR supérieur à 1,5 ?", "Comment évolue la fatigue déclarée cette semaine ?"],
-    "performance_analyst": ["Compare les milieux sur la précision des passes", "Qui a fait la différence lors du dernier match ?"],
-    "medical": ["Quels dossiers ont un retour prévisionnel dépassé ?", "Qui est en reprise de l'entraînement ?"],
-}
+SUGGESTIONS = {key: ASSISTANT_SUGGESTIONS[key][:3] for key in ("coach", "physical_trainer", "performance_analyst", "medical")}
 
 
 def build_staff_scope(db: Session, ctx: StaffContext) -> dict:
     summary = staff_context_summary(db, ctx)
     return {
-        "status": "not_connected",
-        "message": "Le Coach Assistant sera connecté au modèle local (Ollama) dans le bloc IA. Aucune réponse n'est simulée.",
+        "status": "connected",
+        "message": "Coach Assistant local (Ollama, qwen2.5:3b) : réponses limitées à votre profil et à vos équipes affectées.",
         "profile": ctx.member.profile,
         "profile_label": PROFILE_LABELS[ctx.member.profile],
         "teams": [t["name"] for t in summary["teams"]],
-        "allowed": [{"key": key, "label": label} for cap, key, label in DOMAINS if ctx.can(cap)],
-        "forbidden": [{"key": key, "label": label} for cap, key, label in DOMAINS if not ctx.can(cap)],
+        # dossiers medicaux : jamais transmis au chatbot, meme au staff medical (refus par defaut)
+        "allowed": [{"key": key, "label": label} for cap, key, label in DOMAINS if ctx.can(cap) and cap != Capability.VIEW_MEDICAL],
+        "forbidden": [{"key": key, "label": label} for cap, key, label in DOMAINS if not ctx.can(cap) or cap == Capability.VIEW_MEDICAL],
         "suggestions": SUGGESTIONS[ctx.member.profile.value],
         "rules": [
-            "Les réponses respecteront exactement les droits du profil connecté et ses équipes affectées.",
-            "Aucun diagnostic médical ni prédiction ne sera produit sans les modèles validés du bloc IA.",
+            "Les réponses respectent exactement les droits du profil connecté et ses équipes affectées (contrôle côté serveur).",
+            "L'assistant n'utilise que des fonctions métier prédéfinies en lecture seule : aucun accès SQL libre.",
+            "Les dossiers médicaux détaillés et les commentaires libres des questionnaires ne sont jamais transmis au modèle.",
+            "Aucun diagnostic médical, aucune prescription, aucune probabilité de blessure ; chaque chiffre est vérifié dans les données.",
         ],
     }

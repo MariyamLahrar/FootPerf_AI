@@ -352,7 +352,7 @@ def test_analytics_endpoints_and_charts_data(api, staff_world):
                        "date_to": (today + timedelta(days=7)).isoformat()}, headers=h["physical"]).json()
     assert {e["kind"] for e in calendar} == {"match", "training"}
     assistant = api.get("/api/staff-space/assistant", headers=h["analyst"]).json()
-    assert assistant["status"] == "not_connected" and "medical" in {f["key"] for f in assistant["forbidden"]}
+    assert assistant["status"] == "connected" and "medical" in {f["key"] for f in assistant["forbidden"]}
 
 
 def test_notifications_dedup_and_read(api, staff_world):

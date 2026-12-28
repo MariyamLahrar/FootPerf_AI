@@ -279,4 +279,4 @@ def test_assistant_context_is_limited_to_connected_player(world, api):
     text = str(context)
     assert context["player_id"] == world["ids"]["me"]
     assert "Secret" not in text and "Autre" not in text
-    assert api.get("/api/player/me/assistant", headers=world["headers"]).json()["available"] is False
+    assert api.get("/api/player/me/assistant", headers=world["headers"]).json()["available"] is True
