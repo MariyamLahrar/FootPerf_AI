@@ -256,6 +256,37 @@ dimensions.
 Les dimensions qu'un profil STAFF n'est pas autorisé à voir sont masquées et exclues du calcul.
 Méthodologie, seuils et exemples chiffrés : [`docs/kpi-ipg.md`](docs/kpi-ipg.md).
 
+## Intégration IA et recommandations (étape 12)
+
+Les quatre modules ML sont calculés à la demande, en lecture seule, sans migration ni réentraînement.
+Ils sont affichés dans les pages existantes :
+
+- PLAYER : « Mes recommandations » ;
+- STAFF : onglet « Analyse IA » de la fiche joueur et synthèse sur le tableau de bord ;
+- ADMIN : fiche joueur et carte « Modules IA » de la vue d'ensemble.
+
+Les quatre modules :
+
+- **Estimation de performance** : expérimentale, sur l'échelle PlayeRank. Ce n'est ni l'IPG ni une note sur 100.
+- **Profil de jeu** : au moins 900 minutes et 10 matchs.
+- **Vigilance charge et récupération** : aucune probabilité de blessure.
+- **Écarts de fatigue** : seuils expérimentaux.
+
+S'y ajoutent des recommandations déterministes. Chacune est justifiée par une priorité, ses déclencheurs,
+ses sources et sa date de calcul.
+
+Accès selon le profil, vérifiés côté serveur (`/api/ai/*`) ; aucune donnée médicale ni commentaire lu.
+Documentation : [`docs/ai-integration.md`](docs/ai-integration.md).
+
+```powershell
+# Dépendances IA du venv backend (versions exactes des fiches de modèles)
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+# Modèles non versionnés, régénérés par les scripts ml/ des étapes 8 et 10 :
+#   ml\models\performance_footperf.joblib, ml\models\profiling_footperf.joblib
+# Seuils de fatigue versionnés : ml\reports\fatigue\detector_config.json
+# État des artefacts : GET /api/ai/admin/status (ADMIN)
+```
+
 ## Sauvegardes et sécurité des données
 
 Git ne sauvegarde **pas** les données PostgreSQL. Procédures complètes, protections et limites :

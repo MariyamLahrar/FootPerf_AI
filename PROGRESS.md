@@ -248,6 +248,36 @@ Résultats (test 2021) :
 Reprise : `ml\.venv\Scripts\python.exe -m ml.fatigue.evaluate` (environ 4 min), `-m ml.fatigue.figures`, puis
 `ml\notebooks\build_05_fatigue.py` et `-m pytest ml\tests`.
 
+## Étape 12 — Intégration IA et recommandations personnalisées (branche `feature/ai-integration`)
+
+Calcul à la demande en lecture seule : aucune migration, aucun résultat stocké, aucun réentraînement, aucun LLM.
+Documentation : [`docs/ai-integration.md`](docs/ai-integration.md).
+
+| Lot | Statut |
+|---|---|
+| Dépendances ML exactes dans le venv backend (numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, threadpoolctl 3.8.0) | Terminé |
+| `app/ai/runtime.py` : chargement paresseux et vérifié (chemin dans le dépôt, versions, seuils), variante complète jamais chargée | Terminé |
+| `app/ai/data.py` : lectures bornées dans le temps ; ni médical, ni commentaires, ni motivation | Terminé |
+| `app/ai/service.py` : 4 modules, matrice de capacités, enveloppes de statut sans valeur de repli | Terminé |
+| `app/ai/recommendations.py` : moteur déterministe, une recommandation par sujet, priorités justifiées, règles joueur absorbées | Terminé |
+| `app/ai/tools.py` : points d'entrée sécurisés réutilisables par le Coach Assistant (étape 13), sans SQL libre | Terminé |
+| 6 routes `/api/ai/*`, schémas Pydantic documentés | Terminé |
+| Interface : PLAYER (Mes recommandations), STAFF (onglet « Analyse IA », synthèse du tableau de bord), ADMIN (fiche joueur, carte « Modules IA ») | Terminé |
+| 16 tests `test_ai.py` sur la base de test | Terminé |
+
+Vérifications du 28/12/2026 :
+- Tests backend sur `footperf_ai_test` (`test_ai`, `test_staff_space`, `test_player_space`) : 48/48 réussis.
+- Tests ML : 39/39 réussis.
+- `tsc --noEmit` et `npm run build` réussis.
+- Contrôle des 6 profils par l'API de test (8001).
+- Captures d'écran de l'interface (5174).
+- Base principale identique avant et après (snapshot et intégrité en lecture seule).
+
+Limites :
+- Profil de jeu : données de démonstration insuffisantes (au plus 4 matchs et 360 minutes par joueur ; il en faut 10 et 900).
+- Fatigue : aucun questionnaire récent dans la base principale (dernier le 11/12/2026).
+- Estimation de performance : peu explicative (R² 0,02), sans effet sur les recommandations.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -354,19 +384,18 @@ Reprise : `ml\.venv\Scripts\python.exe -m ml.fatigue.evaluate` (environ 4 min), 
 - Espace STAFF : seuils physiques individualisés validés par le préparateur (pour noter les
   dimensions « Physique » et « Charge physiologique »), import GPS multi-séances, export PDF
   avec graphiques avancés.
-- Espace PLAYER : recommandations IA et chatbot — prévus dans le bloc IA.
+- Espace PLAYER : chatbot — prévu à l'étape 13.
 - IPG : validation des pondérations provisoires et des seuils expérimentaux par le staff ;
   KPI spécifiques aux gardiens ; recalibrage des référentiels sur l'effectif ; neutralisation
   de l'ACWR pendant les coupures.
-- Prédiction de performance : intégration FastAPI / React (phase 12), installation de scikit-learn 1.10.0 dans le
-  venv backend, calcul de la forme d'équipe, réévaluation sur des données réelles du club.
-- Risque de blessure : intégration des indicateurs de vigilance (phase 12) ; un modèle ne sera envisageable qu'avec
-  des blessures diagnostiquées du club en nombre suffisant.
-- Profilage : intégration de `assign_profile` (phase 12) sur les `MatchPlayerStat` d'une période, avec la mention
-  « style statistique, pas une évaluation » ; profils gardiens et variables défensives FootPerf à définir.
-- Détection de fatigue : intégration de `detect_fatigue_anomaly` (phase 12) avec affichage des facteurs ; suivi du
-  taux d'alertes réel de l'effectif (seuils issus de SoccerMon).
-- Recommandations et alertes intelligentes.
+- Prédiction de performance : réévaluation sur des données réelles du club.
+- Risque de blessure : un modèle ne sera envisageable qu'avec des blessures diagnostiquées du club en nombre suffisant.
+- Profilage : profils gardiens et variables défensives FootPerf à définir ; historique suffisant (10 matchs, 900 min)
+  à constituer.
+- Détection de fatigue : suivi du taux d'alertes réel de l'effectif (seuils issus de SoccerMon).
+- IA (étape 12) : validation des recommandations par le staff ; page « Prédictions IA » / « Alertes » ADMIN toujours
+  « Bientôt » ; borne de date manquante sur le dernier questionnaire dans les règles joueur existantes (saisie future
+  impossible depuis l'interface).
 - Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
