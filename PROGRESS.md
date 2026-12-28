@@ -278,6 +278,41 @@ Limites :
 - Fatigue : aucun questionnaire récent dans la base principale (dernier le 11/12/2026).
 - Estimation de performance : peu explicative (R² 0,02), sans effet sur les recommandations.
 
+## Étape 13 — Coach Assistant avec Ollama (branche `feature/coach-assistant`)
+
+Assistant local `qwen2.5:3b` (Ollama), sans migration ni écriture en base.
+Documentation : [`docs/coach-assistant.md`](docs/coach-assistant.md).
+
+| Lot | Statut |
+|---|---|
+| Évaluation réelle du tool calling natif (12/14, arguments inventés) : routage déterministe principal, tool calling en secours restreint | Terminé |
+| `app/chatbot/access.py` : identité, profil et équipes depuis le jeton ; capacités du chatbot (jamais médical ni commentaires ; ADMIN sans bien-être ni charge) | Terminé |
+| `app/chatbot/router.py` : intentions, injections, questions médicales, joueurs cherchés dans le périmètre seulement, suivi de conversation | Terminé |
+| `app/chatbot/tools.py` : 15 fonctions métier en lecture seule, points clés calculés par le backend, tableaux et graphiques exacts | Terminé |
+| `app/chatbot/llm.py` : une génération à la fois, contexte 2048, délais bornés, préchargement | Terminé |
+| `app/chatbot/guard.py` : contrôle des nombres, formulations médicales, aptitude, lieu du match ; repli structuré | Terminé |
+| Routes `/api/assistant` (`status`, `warmup`, `chat`, `chat/stream` NDJSON) | Terminé |
+| Interface : bouton flottant, pages PLAYER et STAFF, bulles, suggestions par profil, graphiques ECharts, mode sombre, mobile, Ollama indisponible | Terminé |
+| 28 tests `test_assistant.py` (dont 2 avec le vrai modèle) | Terminé |
+
+Vérifications du 28/12/2026 (base `footperf_ai_test`, vrai modèle `qwen2.5:3b`) :
+- Tests backend `test_assistant`, `test_staff_space`, `test_player_space`, `test_ai` : 76/76 réussis, dont 2 avec
+  Ollama réel.
+- `tsc --noEmit` et `npm run build` réussis.
+- Sonde réelle sur les 6 profils :
+  - réponses rédigées en 8 à 40 s ;
+  - refus, injections, questions médicales et hors périmètre en 0 s ;
+  - agrégats collectifs en réponse structurée exacte.
+- Ressources mesurées : `llama-server` environ 2 Go, processeur environ 80 % pendant la génération.
+- Captures de l'interface : thèmes clair et sombre, mobile, Ollama arrêté (réponse structurée et message clair).
+- Base principale identique avant et après (snapshot, comparaison, intégrité en lecture seule) ;
+  questionnaire ajouté manuellement conservé.
+
+Limites :
+- Modèle 3B : contresens possibles sur les données déjà contrôlées ; interprétations non vérifiées
+  (les tableaux font foi).
+- Agrégats collectifs non rédigés.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
@@ -378,13 +413,29 @@ Limites :
 
 ## Reste à faire
 
+### Corrections reportées à l'étape 14 (vérification manuelle du 28/12/2026)
+
+- Bouton « Renseigner » du RPE non fonctionnel (espace PLAYER).
+- Contraste insuffisant des graphiques et des avertissements en mode sombre.
+- Nom du joueur quasiment invisible dans la fiche STAFF en mode sombre.
+- Textes français sans accents (messages backend et modules ML, ex. « charge peu variee »).
+- Pages ADMIN « Prédictions IA » et « Alertes » encore marquées « Bientôt ».
+- Présentation de la MAE à corriger : « marge d'erreur ± » laisse croire à un intervalle de confiance (le Coach
+  Assistant l'écrit déjà correctement : « erreur absolue moyenne du modèle, pas un intervalle de confiance »).
+- Historique insuffisant pour démontrer le profilage (au plus 4 matchs par joueur dans les données de démonstration).
+- Statuts manquants dans les agrégats ADMIN (carte « Modules IA »).
+- Validation backend des questionnaires datés dans le futur (règles joueur sans borne de date supérieure).
+- Vérification des permissions sensibles selon le cahier des charges (absent du dépôt), en particulier l'accès ADMIN
+  aux douleurs musculaires déclarées dans l'application ; le Coach Assistant refuse déjà ces données à l'ADMIN.
+- Performance de la synthèse IA collective (calcul joueur par joueur, sans cache).
+
+
 - UI : fusion de la branche `feature/ui-ux-enhancement` dans `main` (non faite) ; chunk ECharts
   de 690 Ko (chargé à la demande, découpage plus fin possible) ; notifications ADMIN dans la
   cloche ; heatmaps / positionnement impossibles sans données de tracking.
 - Espace STAFF : seuils physiques individualisés validés par le préparateur (pour noter les
   dimensions « Physique » et « Charge physiologique »), import GPS multi-séances, export PDF
   avec graphiques avancés.
-- Espace PLAYER : chatbot — prévu à l'étape 13.
 - IPG : validation des pondérations provisoires et des seuils expérimentaux par le staff ;
   KPI spécifiques aux gardiens ; recalibrage des référentiels sur l'effectif ; neutralisation
   de l'ACWR pendant les coupures.
@@ -396,7 +447,8 @@ Limites :
 - IA (étape 12) : validation des recommandations par le staff ; page « Prédictions IA » / « Alertes » ADMIN toujours
   « Bientôt » ; borne de date manquante sur le dernier questionnaire dans les règles joueur existantes (saisie future
   impossible depuis l'interface).
-- Chatbot Coach Assistant (Ollama `qwen2.5:3b`) — emplacement UI prêt, test Ollama à faire.
+- Coach Assistant : temps de réponse de 8 à 40 s sur ce processeur ; contresens possibles du modèle 3B malgré
+  les points clés (les tableaux et graphiques font foi) ; routage par mots-clés à enrichir selon les usages réels.
 - Notifications ADMIN (celles du joueur et du staff sont en place).
 - Limites connues : images (logos, photos) stockées en data-URL en base (400 Ko max) ; import CSV
   envoyé en JSON (pas de dépendance multipart) ; PDF généré par un module interne simple (polices

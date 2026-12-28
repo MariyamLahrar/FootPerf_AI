@@ -143,7 +143,7 @@ ressources d’un autre joueur répondent 404. Les entrées refusent tout champ 
 | Mes objectifs | `/player/objectifs` | Création (catégorie, indicateur, cible, échéance), progression calculée automatiquement, modification, archivage ; aucune statistique officielle modifiée |
 | Mes recommandations | `/player/recommandations` | Règles simples et explicites (questionnaire, fatigue, douleurs, sommeil, RPE en attente, prochains événements, ACWR, objectifs), séparées des futures recommandations IA |
 | Mes notifications | `/player/notifications` | Prochain match, prochain entraînement, questionnaire à compléter, objectif atteint, nouvelles statistiques ; cloche avec compteur, marquer lu / tout lu, historique, sans doublon |
-| Coach Assistant | `/player/assistant` | Bouton flottant conservé ; périmètre limité aux données du joueur préparé (`app/chatbot/player_context.py`) ; aucune réponse simulée |
+| Coach Assistant | `/player/assistant` + bouton flottant | Assistant local Ollama `qwen2.5:3b` limité aux données du joueur connecté (étape 13, voir plus bas) |
 | Paramètres | `/player/parametres` | Compte, mot de passe, déconnexion de tous les appareils |
 
 Règles de calcul (affichées dans l’interface) : score de bien-être = qualité du sommeil + humeur
@@ -181,7 +181,7 @@ chaque route vérifie la capacité requise et l’appartenance de la ressource �
 | Blessures / Suivi médical | `/staff/blessures`, `/staff/suivi-medical` | Staff médical uniquement : dossiers confidentiels, étapes de reprise, décisions de retour (auteur obligatoire), retours prévus, relances, journal des accès |
 | Alertes | `/staff/alertes` | Règles documentées (ACWR, z-score de bien-être, sommeil, fatigue, vitesse max, questionnaires, suivi médical), filtrées par profil |
 | Notifications | `/staff/notifications` + cloche | Matchs, séances, changements de disponibilité, questionnaires, relances, alertes ; sans doublon ; lu / tout lu |
-| Coach Assistant | `/staff/assistant` + bouton flottant | Périmètre préparé par profil (`app/chatbot/staff_context.py`), aucune réponse simulée |
+| Coach Assistant | `/staff/assistant` + bouton flottant | Assistant local Ollama limité au profil et aux équipes affectées (étape 13, voir plus bas) |
 | Profil / Paramètres | `/staff/profil`, `/staff/parametres` | Profil, équipes et permissions en lecture seule ; mot de passe, sessions |
 
 Les modifications faites par le staff (matchs, compositions, statistiques, séances, présences,
@@ -208,8 +208,7 @@ Toute URL d’un autre espace redirige vers l’espace du rôle. L’inscription
 - **Composants** : `components/charts` (ligne, aire, barres, anneau, radar, nuage de points,
   comparaison, sparkline ; états chargement / vide, export PNG), `components/dashboard/Dash.tsx`,
   `KpiCard` (unité, info-bulle, tendance, variation réelle).
-- **Coach Assistant** : panneau de conversation préparé (suggestions par profil, emplacement de
-  visualisation), explicitement non connecté tant que le bloc IA n’est pas développé.
+- **Coach Assistant** : panneau de conversation préparé à l'étape 5, connecté à Ollama à l'étape 13.
 - **Captures** : `node scripts/ui_screenshots.mjs <dossier> [light|dark|both]` (environnement de
   test uniquement ; variables `ONLY`, `SIZES=small|responsive`, `PAGES`). Captures avant/après
   dans `docs/captures/phase5/`.
@@ -286,6 +285,34 @@ Documentation : [`docs/ai-integration.md`](docs/ai-integration.md).
 # Seuils de fatigue versionnés : ml\reports\fatigue\detector_config.json
 # État des artefacts : GET /api/ai/admin/status (ADMIN)
 ```
+
+## Coach Assistant (étape 13)
+
+Assistant conversationnel **local** : Ollama avec `qwen2.5:3b`, sans cloud ni API payante. Il est
+accessible par le bouton flottant de chaque espace, et en plein écran sur `/player/assistant` et
+`/staff/assistant`.
+
+- **Données.** Le modèle n'accède jamais à la base. Il rédige uniquement à partir de 15 fonctions métier
+  en lecture seule (`backend/app/chatbot/tools.py`), qui revérifient le jeton JWT, le profil et les
+  équipes affectées. Aucun SQL libre, aucune commande exécutée.
+- **Sécurité.** Les injections, les questions médicales et, pour un joueur, les questions sur un autre
+  joueur sont refusées par des règles, sans appel au modèle. L'ADMIN n'obtient ni bien-être ni charge
+  individuelle (refus par défaut).
+- **Contrôle des réponses.** Chaque nombre doit venir des données. Les formulations médicales et les
+  jugements d'aptitude sont interdits. Sinon, la réponse structurée (faits exacts) est affichée.
+- **Ollama arrêté.** L'assistant répond avec les données structurées et l'indique clairement.
+- Tableaux et graphiques ECharts construits à partir des valeurs du backend uniquement.
+
+```powershell
+# Ollama doit être lancé (application Ollama, ou en terminal) :
+ollama serve
+ollama list            # qwen2.5:3b doit apparaître (déjà installé, ne pas retélécharger)
+# Variables backend (facultatives) : OLLAMA_BASE_URL=http://127.0.0.1:11434, OLLAMA_MODEL=qwen2.5:3b
+# État : GET /api/assistant/status ; questions : POST /api/assistant/chat/stream
+```
+
+Sur ce poste (i5-8350U, 16 Go, sans GPU), une réponse rédigée prend 8 à 40 s, et une réponse par
+règle est immédiate. Documentation : [`docs/coach-assistant.md`](docs/coach-assistant.md).
 
 ## Sauvegardes et sécurité des données
 
