@@ -139,7 +139,7 @@ def assess_load_vigilance(sessions: list[dict], wellness: list[dict], as_of: Any
         result["warnings"].append("Champs non utilises (non definis dans FootPerf ou non pertinents) : " + ", ".join(sorted(ignored)))
 
     if not loads and not entries:
-        result.update(status="no_data", level=None, message="Aucune seance chargee ni questionnaire : aucun indicateur exploitable.")
+        result.update(status="no_data", level=None, message="Aucune séance chargée ni questionnaire : aucun indicateur exploitable.")
         return result
 
     # ---- charge
@@ -150,16 +150,16 @@ def assess_load_vigilance(sessions: list[dict], wellness: list[dict], as_of: Any
                                      "zone_label": label, "rule": "< 0,8 sous-charge ; 0,8-1,3 habituelle ; 1,3-1,5 vigilance ; > 1,5 hausse marquee"})
         if key in ("watch", "high"):
             result["flags"].append({"key": "acwr", "severity": "attention" if key == "high" else "vigilance",
-                                    "message": f"Charge recente en hausse (ACWR {load['acwr']})."})
+                                    "message": f"Charge récente en hausse (ACWR {load['acwr']})."})
         if first_day and (today - first_day).days < MIN_HISTORY_DAYS:
             result["warnings"].append("Historique de charge inferieur a 3 semaines : ACWR peu fiable.")
     else:
         result["missing"].append("acwr")
     if load and load["monotony"] is not None:
         result["indicators"].append({"key": "monotony", "label": "Monotonie (7 j)", "value": load["monotony"],
-                                     "zone": "high" if load["monotony"] > MONOTONY_HIGH else "normal", "rule": "> 2 : charge peu variee (Foster)"})
+                                     "zone": "high" if load["monotony"] > MONOTONY_HIGH else "normal", "rule": "> 2 : charge peu variée (Foster)"})
         if load["monotony"] > MONOTONY_HIGH:
-            result["flags"].append({"key": "monotony", "severity": "vigilance", "message": f"Charge peu variee (monotonie {load['monotony']})."})
+            result["flags"].append({"key": "monotony", "severity": "vigilance", "message": f"Charge peu variée (monotonie {load['monotony']})."})
     else:
         result["missing"].append("monotony")
 
@@ -178,12 +178,12 @@ def assess_load_vigilance(sessions: list[dict], wellness: list[dict], as_of: Any
         if z is None:
             result["missing"].append("wellness_z")
         elif z <= WELLNESS_Z_ALERT:
-            result["flags"].append({"key": "wellness_z", "severity": "vigilance", "message": f"Bien-etre inhabituellement bas (z = {z})."})
+            result["flags"].append({"key": "wellness_z", "severity": "vigilance", "message": f"Bien-être inhabituellement bas (z = {z})."})
         for key, label in (("fatigue", "Fatigue"), ("soreness", "Douleurs musculaires")):
             if latest[key] >= WELLNESS_HIGH:
-                result["flags"].append({"key": key, "severity": "vigilance", "message": f"{label} : valeur declaree elevee ({int(latest[key])}/5)."})
+                result["flags"].append({"key": key, "severity": "vigilance", "message": f"{label} : valeur déclarée élevée ({int(latest[key])}/5)."})
         if (latest["sleep_hours"] is not None and latest["sleep_hours"] < SHORT_SLEEP_HOURS) or latest["sleep_quality"] <= 2:
-            result["flags"].append({"key": "sleep", "severity": "vigilance", "message": "Sommeil court ou de mauvaise qualite."})
+            result["flags"].append({"key": "sleep", "severity": "vigilance", "message": "Sommeil court ou de mauvaise qualité."})
 
     if load is None or load["acwr"] is None:
         result["status"] = "insufficient_history"

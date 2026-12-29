@@ -123,12 +123,12 @@ def predict_next_match(model: dict, player: dict, history: list[dict], upcoming:
             "prediction": None, "warnings": [], "imputed_inputs": []}
     position = str(player.get("position") or "")
     if position == "GK":
-        return {**base, "status": "position_not_covered", "message": "Gardiens non couverts : aucun gardien dans les donnees d'apprentissage."}
+        return {**base, "status": "position_not_covered", "message": "Gardiens non couverts : aucun gardien dans les données d'apprentissage."}
     if ROLE_OF.get(position) not in ROLES:
-        return {**base, "status": "position_not_covered", "message": "Poste inconnu ou non renseigne."}
+        return {**base, "status": "position_not_covered", "message": "Poste inconnu ou non renseigné."}
     features = footperf_features(player, history, upcoming)
     if features["prev_matches"] < MIN_PREVIOUS_MATCHES:
-        return {**base, "status": "insufficient_history", "message": "Aucun match anterieur : historique insuffisant pour predire."}
+        return {**base, "status": "insufficient_history", "message": "Aucun match antérieur : historique insuffisant pour estimer."}
     numeric = FEATURE_SETS["footperf"]["numeric"]
     imputed = [c for c in numeric if isinstance(features[c], float) and math.isnan(features[c])]
     warnings = []

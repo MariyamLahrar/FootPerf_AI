@@ -184,7 +184,7 @@ def detect_fatigue_anomaly(sessions: list[dict], wellness: list[dict], as_of: An
 
     n_recovery = sum(k in zs for k in RECOVERY)
     if current is None:
-        res.update(status="no_wellness_today", message="Pas de questionnaire ce jour : ecarts de recuperation non calcules.")
+        res.update(status="no_wellness_today", message="Pas de questionnaire ce jour : écarts de récupération non calculés.")
         return res
     if n_recovery < MIN_RECOVERY_VARS:
         res.update(status="insufficient_history", message=(
@@ -224,6 +224,6 @@ def detect_fatigue_anomaly(sessions: list[dict], wellness: list[dict], as_of: An
         "habituel": "Valeurs proches des habitudes du joueur.",
         "ecart_inhabituel": "Ecart inhabituel aux habitudes du joueur : a verifier avec lui.",
         "ecart_marque": "Ecart marque aux habitudes du joueur : a verifier avec lui et le staff.",
-        "ecart_favorable": "Ecart inhabituel, mais dans un sens favorable (meilleure recuperation que d'habitude).",
+        "ecart_favorable": "Écart inhabituel, mais dans un sens favorable (meilleure récupération que d'habitude).",
     }[level]
     return res

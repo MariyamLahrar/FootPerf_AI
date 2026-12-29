@@ -139,7 +139,7 @@ def performance(db: Session, player: Player, computed_at: datetime) -> dict:
     value = result["prediction"]
     band = "supérieure" if value > mean + sd / 2 else "inférieure" if value < mean - sd / 2 else "proche"
     payload.update(prediction=value, reference={"train_mean": mean, "train_sd": sd, "test_mae": info["test_mae"]},
-                   band=band, band_label=f"Estimation {band} de la moyenne d'apprentissage (marge d'erreur ± {info['test_mae']})",
+                   band=band, band_label=f"Estimation {band} de la moyenne d'apprentissage (erreur absolue moyenne sur le test : {info['test_mae']}, pas un intervalle de confiance)",
                    inputs={k: v for k, v in (result.get("features") or {}).items() if k != "role"})
     return _envelope("performance", "ok", "Estimation expérimentale de la note PlayeRank du prochain match.",
                      computed_at, _clean(payload), PERFORMANCE_LIMITS, info)

@@ -78,21 +78,21 @@ def assign_profile(model: dict, position: str | None, history: list[dict]) -> di
                                     "la distance n'est pas une probabilite."}
     pos = str(position or "").upper()
     if pos == "GK":
-        return {**base, "status": "position_not_covered", "message": "Gardiens non couverts : aucun gardien dans les donnees d'apprentissage."}
+        return {**base, "status": "position_not_covered", "message": "Gardiens non couverts : aucun gardien dans les données d'apprentissage."}
     role = ROLE_OF.get(pos)
     if role not in ROLES:
-        return {**base, "status": "position_unknown", "message": "Poste inconnu ou non renseigne : aucun profil attribue."}
+        return {**base, "status": "position_unknown", "message": "Poste inconnu ou non renseigné : aucun profil attribué."}
     features, info = aggregate(history)
     base.update(role=role, matches=info["matches"], minutes=round(info["minutes"], 1))
     if info["missing_fields"]:
         return {**base, "status": "incompatible_data", "missing_fields": info["missing_fields"],
-                "message": "Champs requis absents ou non numeriques : aucune valeur n'est inventee."}
+                "message": "Champs requis absents ou non numériques : aucune valeur n'est inventée."}
     if info["minutes"] < card["min_minutes"] or info["matches"] < card["min_matches"]:
         return {**base, "status": "insufficient_history",
-                "message": f"Historique insuffisant : au moins {card['min_minutes']} minutes et {card['min_matches']} matchs joues "
+                "message": f"Historique insuffisant : au moins {card['min_minutes']} minutes et {card['min_matches']} matchs joués "
                            f"(actuellement {round(info['minutes'])} min, {info['matches']} matchs)."}
     if features is None or any(math.isnan(v) for v in features.values()):
-        return {**base, "status": "missing_values", "message": "Precision de passe incalculable (aucune passe tentee)."}
+        return {**base, "status": "missing_values", "message": "Précision de passe incalculable (aucune passe tentée)."}
     if info["invalid_records"]:
         base["warnings"].append(f"{info['invalid_records']} match(s) ignore(s) : valeurs incoherentes.")
 
@@ -113,4 +113,4 @@ def assign_profile(model: dict, position: str | None, history: list[dict]) -> di
         base["warnings"].append("Profil peu marque : distance superieure a 95 % des joueurs d'apprentissage du poste.")
     return {**base, "status": status, "profile": m["names"][index], "profile_index": index, "distance": round(distance, 3),
             "distance_percentile": round(percentile, 1), "features": {k: round(v, 3) for k, v in features.items()},
-            "message": "Profil attribue par le centroide le plus proche."}
+            "message": "Profil attribué par le centroïde le plus proche."}
