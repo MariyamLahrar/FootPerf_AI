@@ -313,6 +313,20 @@ Limites :
   (les tableaux font foi).
 - Agrégats collectifs non rédigés.
 
+## Étape 14 — Finalisation (branche `feature/finalisation`)
+
+Le cahier des charges original n'est pas dans le dépôt : la conformité au document original n'a pas été vérifiée.
+Matrice fondée sur les consignes et la documentation : [`docs/conformite.md`](docs/conformite.md).
+Avant toute intervention : sauvegarde `footperf_ai_20261229_105516.dump` vérifiée par restauration
+(20 tables, 1 244 lignes), instantané et intégrité de la base principale en lecture seule.
+
+| Sous-phase | Statut |
+|---|---|
+| 14.1 Audit et matrice de conformité | Terminé (matrice initiale) |
+| 14.5 A Isolation des conversations par identité (bug critique) | Corrigé, tests navigateur à faire |
+| 14.2 A Bouton « Renseigner » du RPE | Corrigé (ouvre le formulaire de la séance la plus ancienne en attente) ; test du parcours |
+| 14.2 B Questionnaires : lectures bornées à la date du jour | Corrigé ; test d'une ligne datée dans le futur |
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
