@@ -435,6 +435,12 @@ body { background: var(--bg); color: var(--text-1); }
 [data-theme="dark"] .kpi-card, [data-theme="dark"] .panel-card { border-color: var(--line); }
 [data-theme="dark"] .badge-navy { color: #04261d; background: #34d399; }
 [data-theme="dark"] .modal-backdrop { background: rgba(2, 6, 23, .7); }
+/* Etape 15 : surfaces claires restantes en mode sombre (pied de modale, alertes, notifications) */
+[data-theme="dark"] .modal-footer { background: var(--surface-2); border-top-color: var(--line); }
+[data-theme="dark"] .error-card { background: rgba(239, 68, 68, .1); }
+[data-theme="dark"] .login-notice { background: rgba(16, 185, 129, .08); border-color: rgba(52, 211, 153, .3); color: var(--text-3); }
+[data-theme="dark"] .notif-wellness { color: #fda4af; background: rgba(244, 63, 94, .16); }
+[data-theme="dark"] .form-info p { color: var(--text-2); }
 [data-theme="dark"] .date-tile { background: linear-gradient(160deg, #1e293b, #23395a); }
 [data-theme="dark"] .match-row-date, [data-theme="dark"] .staff-event-date, [data-theme="dark"] .lineup-number { background: #1e293b; }
 [data-theme="dark"] .versus-crest { background: linear-gradient(135deg, #1e3a5f, #134e4a); }

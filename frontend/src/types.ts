@@ -10,6 +10,11 @@ export interface User {
   must_change_password: boolean;
   last_login_at: string | null;
   created_at: string;
+  /** Compte STAFF : sous-role interne et equipes affectees. */
+  staff_profile?: string | null;
+  staff_profile_label?: string | null;
+  staff_member_id?: string | null;
+  staff_teams?: string[];
 }
 
 export interface UserDetail extends User {
@@ -376,7 +381,7 @@ export interface AdminDashboardData {
     accounts: { role: UserRole; value: number }[];
     monthly: { month: string; matches: number; trainings: number }[];
   };
-  recent_logins: { id: string; name: string; email: string; role: UserRole; last_login_at: string }[];
+  recent_logins: { id: string; name: string; email: string; role: UserRole; staff_profile_label?: string | null; last_login_at: string }[];
   attention: { level: "attention" | "info"; title: string; detail?: string; link?: string }[];
   upcoming_matches: Match[];
   upcoming_trainings: Training[];

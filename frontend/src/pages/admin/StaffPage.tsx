@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Eye, Mail, Pencil, Phone, Plus, Power, Search } from "lucide-react";
 import { Avatar } from "../../components/ui/Avatar";
@@ -23,7 +24,8 @@ export function StaffPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const { options: teamOptions } = useTeamOptions();
-  const [search, setSearch] = useState("");
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(params.get("q") ?? "");
   const [profile, setProfile] = useState("");
   const [status, setStatus] = useState("active");
   const [teamId, setTeamId] = useState("");
@@ -37,6 +39,15 @@ export function StaffPage() {
     queryFn: () => adminApi.staff({ search: debouncedSearch, profile, status, team_id: teamId }),
   });
   const capabilities = useQuery({ queryKey: ["staff-capabilities"], queryFn: adminApi.staffCapabilities, staleTime: Infinity });
+  // Acces direct depuis la fiche d'un compte : « ?modifier=<id du membre> » ouvre le profil et ses affectations.
+  const editId = params.get("modifier");
+  useEffect(() => {
+    const member = editId ? query.data?.find((m) => m.id === editId) : undefined;
+    if (member) {
+      setEditing(member);
+      setParams((p) => { p.delete("modifier"); return p; }, { replace: true });
+    }
+  }, [editId, query.data, setParams]);
 
   const statusMutation = useMutation({
     mutationFn: (change: { member: StaffMember; status: StaffStatus }) => adminApi.updateStaff(change.member.id, { status: change.status }),

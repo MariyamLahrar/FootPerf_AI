@@ -293,7 +293,7 @@ export function AdminDashboard() {
                           <span className="mini-avatar">{login.name.split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}</span>
                           <span className="dash-row-copy">
                             <strong>{login.name}</strong>
-                            <small>{roleLabels[login.role]} · {relativeTime(login.last_login_at)}</small>
+                            <small>{login.staff_profile_label ? `Staff — ${login.staff_profile_label}` : roleLabels[login.role]} · {relativeTime(login.last_login_at)}</small>
                           </span>
                         </li>
                       ))}

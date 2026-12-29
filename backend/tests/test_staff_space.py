@@ -382,3 +382,18 @@ def test_reports_respect_permissions(api, staff_world):
     assert api.get(f"/api/staff-space/reports/teams/{ids['team_b']}", headers=h["physical"]).status_code == 403
     training_csv = api.get(f"/api/staff-space/reports/trainings/{ids['past']}", params={"format": "csv"}, headers=h["analyst"]).text
     assert "distance_km" not in training_csv  # pas de donnees physiques sans view_load
+
+
+def test_admin_accounts_show_staff_sub_role_and_teams(api, staff_world):
+    """Etape 15 : la liste et la fiche des comptes distinguent les sous-roles STAFF et leurs equipes."""
+    h = staff_world["h"]
+    items = api.get("/api/users", params={"role": "staff", "page_size": 100}, headers=h["admin"]).json()["items"]
+    by_email = {u["email"]: u for u in items}
+    assert by_email["medical@example.com"]["staff_profile"] == "medical"
+    assert by_email["medical@example.com"]["staff_profile_label"] == "Staff médical"
+    assert by_email["unlinked@example.com"]["staff_profile"] is None and by_email["unlinked@example.com"]["staff_teams"] == []
+    detail = api.get(f"/api/users/{by_email['medical@example.com']['id']}", headers=h["admin"]).json()
+    assert detail["staff_member_id"] and detail["staff_teams"] == by_email["medical@example.com"]["staff_teams"]
+    assert api.get("/api/users", headers=h["coach"]).status_code == 403  # gestion des comptes : ADMIN seulement
+    # un compte STAFF sans profil n'accede a aucune donnee d'equipe (refus par defaut)
+    assert api.get("/api/staff-space/me", headers=h["unlinked"]).status_code == 403

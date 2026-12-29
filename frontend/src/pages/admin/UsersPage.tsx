@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Eye, KeyRound, Pencil, Plus, Power, Search, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
@@ -173,7 +174,14 @@ export function UsersPage() {
                             </div>
                           </div>
                         </td>
-                        <td><RoleBadge role={account.role} /></td>
+                        <td>
+                          <div className="cell-stack">
+                            <RoleBadge role={account.role} />
+                            {account.role === "staff" && (
+                              <small className="muted-cell">{account.staff_profile_label ?? "Profil STAFF non associé"}{account.staff_teams?.length ? ` · ${account.staff_teams.join(", ")}` : account.staff_profile_label ? " · aucune équipe" : ""}</small>
+                            )}
+                          </div>
+                        </td>
                         <td>
                           <div className="cell-stack">
                             <StatusBadge active={account.is_active} />
@@ -356,6 +364,16 @@ function UserFormModal({
               onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
             />
           </Field>
+          {user?.role === "staff" && (
+            <div className="field field-wide form-info">
+              <span className="field-label">Profil STAFF</span>
+              <p>
+                {user.staff_profile_label ? <><strong>{user.staff_profile_label}</strong> · {user.staff_teams?.length ? user.staff_teams.join(", ") : "aucune équipe affectée"}</> : "Aucun profil STAFF associé : ce compte n’accède à aucune donnée d’équipe."}
+                {user.staff_member_id && <> — <Link to={`/admin/staff?modifier=${user.staff_member_id}`}>modifier le sous-rôle et les affectations</Link></>}
+              </p>
+              <small className="field-hint">Le sous-rôle et les équipes se gèrent dans la page Staff ; les permissions sont recalculées à chaque requête.</small>
+            </div>
+          )}
         </FormGrid>
         <FormError message={mutation.isError ? apiErrorMessage(mutation.error) : null} />
       </form>
@@ -380,6 +398,15 @@ function UserDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
             <dl className="detail-list">
               <div><dt>Rôle</dt><dd><RoleBadge role={user.role} /></dd></div>
+              {user.role === "staff" && (
+                <>
+                  <div><dt>Sous-rôle STAFF</dt><dd>{user.staff_profile_label ?? "Aucun profil STAFF associé (aucun accès aux données d’équipe)"}</dd></div>
+                  <div><dt>Équipes affectées</dt><dd>{user.staff_teams?.length ? user.staff_teams.join(", ") : "Aucune (aucune donnée d’équipe accessible)"}</dd></div>
+                  {user.staff_member_id && (
+                    <div><dt>Gestion</dt><dd><Link to={`/admin/staff?modifier=${user.staff_member_id}`} onClick={onClose}>Modifier le sous-rôle et les affectations</Link></dd></div>
+                  )}
+                </>
+              )}
               <div><dt>Statut</dt><dd><StatusBadge active={user.is_active} /></dd></div>
               <div><dt>Mot de passe</dt><dd>{user.must_change_password ? "Temporaire (à changer)" : "Personnel"}</dd></div>
               <div><dt>Profil sportif associé</dt><dd>{user.linked_profile_name ? `${user.linked_profile_name} (${user.linked_profile === "player" ? "joueur" : "staff"})` : "Aucun"}</dd></div>

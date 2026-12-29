@@ -55,6 +55,11 @@ class UserRead(BaseModel):
     must_change_password: bool = False
     last_login_at: datetime | None = None
     created_at: datetime
+    # Compte STAFF : sous-role interne et equipes affectees (lecture seule, renseignes par la route ADMIN)
+    staff_profile: str | None = None
+    staff_profile_label: str | None = None
+    staff_member_id: UUID | None = None
+    staff_teams: list[str] = []
 
     model_config = {"from_attributes": True}
 

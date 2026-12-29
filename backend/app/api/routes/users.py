@@ -4,12 +4,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from sqlalchemy import func, or_, select
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import AdminUser, DbSession, get_or_404
 from app.auth.security import generate_temporary_password, hash_password
 from app.core.errors import AppError
-from app.models.sport import Player, StaffMember
+from app.models.sport import Player, StaffMember, StaffProfile
 from app.models.user import User, UserRole
+from app.permissions.scopes import PROFILE_LABELS
 from app.schemas.auth import (
     PasswordReset,
     UserCreate,
@@ -36,6 +38,24 @@ def _other_active_admins(db, user_id: UUID) -> int:
             User.role == UserRole.ADMIN, User.is_active.is_(True), User.id != user_id
         )
     ) or 0
+
+
+def _with_staff(db, users: list[User]) -> list[UserRead]:
+    """Ajoute le sous-role STAFF (entraineur, preparateur, analyste, medical) et les equipes affectees."""
+    ids = [u.id for u in users if u.role == UserRole.STAFF]
+    members = {m.user_id: m for m in db.scalars(
+        select(StaffMember).options(selectinload(StaffMember.teams)).where(StaffMember.user_id.in_(ids)))} if ids else {}
+    out = []
+    for user in users:
+        read = UserRead.model_validate(user)
+        member = members.get(user.id)
+        if member is not None:
+            read.staff_profile = member.profile.value
+            read.staff_profile_label = PROFILE_LABELS[StaffProfile(member.profile)]
+            read.staff_member_id = member.id
+            read.staff_teams = sorted(t.name for t in member.teams)
+        out.append(read)
+    return out
 
 
 @router.get("", response_model=Page[UserRead], summary="Lister les comptes")
@@ -74,13 +94,15 @@ def list_users(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
-    return Page(items=list(items), total=total, page=page, page_size=page_size)
+    return Page(items=_with_staff(db, list(items)), total=total, page=page, page_size=page_size)
 
 
 @router.get("/{user_id}", response_model=UserDetail, summary="Consulter un compte")
 def read_user(user_id: UUID, _: AdminUser, db: DbSession) -> UserDetail:
     user = get_or_404(db, User, user_id, "Compte")
     detail = UserDetail.model_validate(user)
+    detail = detail.model_copy(update=_with_staff(db, [user])[0].model_dump(include={"staff_profile", "staff_profile_label",
+                                                                                      "staff_member_id", "staff_teams"}))
     staff = db.scalar(select(StaffMember).where(StaffMember.user_id == user.id))
     player = db.scalar(select(Player).where(Player.user_id == user.id))
     profile = staff or player

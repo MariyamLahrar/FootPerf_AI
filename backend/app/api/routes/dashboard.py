@@ -18,6 +18,7 @@ from app.models.sport import (
     MatchStatus,
     Player,
     StaffMember,
+    StaffProfile,
     Team,
     TrainingSession,
     TrainingStatus,
@@ -25,6 +26,7 @@ from app.models.sport import (
 )
 from app.models.user import User, UserRole
 from app.permissions.dependencies import require_roles
+from app.permissions.scopes import PROFILE_LABELS
 from app.schemas.dashboard import DashboardSummary
 from app.services.sport import active_absences, match_read, match_result, ratio, training_read
 
@@ -158,6 +160,8 @@ def admin_dashboard(
     logins = db.scalars(
         select(User).where(User.last_login_at.is_not(None)).order_by(User.last_login_at.desc()).limit(6)
     ).all()
+    staff_labels = {m.user_id: PROFILE_LABELS[StaffProfile(m.profile)] for m in db.scalars(
+        select(StaffMember).where(StaffMember.user_id.in_([u.id for u in logins])))} if logins else {}
     # Points d'attention calcules sur les donnees reelles (aucune donnee medicale).
     active_teams = list(db.scalars(select(Team).options(selectinload(Team.staff)).where(Team.status == "active")))
     attention = []
@@ -231,6 +235,7 @@ def admin_dashboard(
                 "name": " ".join(part for part in (account.first_name, account.last_name) if part) or account.email,
                 "email": account.email,
                 "role": account.role.value if hasattr(account.role, "value") else str(account.role),
+                "staff_profile_label": staff_labels.get(account.id),
                 "last_login_at": account.last_login_at,
             }
             for account in logins
