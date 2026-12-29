@@ -374,6 +374,13 @@ body { background: var(--bg); color: var(--text-1); }
 .mini-calendar-day.has-event.is-overdue { background: var(--tint-red-strong); }
 .mini-calendar-day i { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: #10b981; }
 .mini-calendar-day.is-overdue i { background: #ef4444; }
+.calendar-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--text-2); }
+.calendar-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.calendar-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.calendar-legend i.is-event { background: var(--tint-green-strong); }
+.calendar-legend i.is-overdue { background: var(--tint-red-strong); box-shadow: inset 0 0 0 2px #ef4444; }
+.calendar-legend i.is-today { background: #0f172a; }
+[data-theme="dark"] .calendar-legend i.is-today { background: #34d399; }
 
 /* ------------------------------------------------------------------ assistant */
 .coach-fab { right: 20px; bottom: 18px; width: 48px; height: 48px; justify-content: center; padding: 0; border-radius: 16px; background: linear-gradient(135deg, #0f172a, #134e4a); box-shadow: 0 10px 26px rgba(15, 23, 42, .3); transition: width .2s ease, transform .15s ease; overflow: hidden; }

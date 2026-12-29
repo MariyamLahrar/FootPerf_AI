@@ -86,6 +86,11 @@ def injury_read(injury: Injury, with_updates: bool = False) -> dict:
         "days_out": ((injury.actual_return_date or date.today()) - injury.injury_date).days,
         "overdue": injury.status != InjuryStatus.FIT and injury.expected_return_date is not None
         and injury.expected_return_date < date.today(),
+        # jours de retard (echeance depassee, dossier ouvert) ou restants (echeance future), recalcules a chaque lecture
+        "overdue_days": (date.today() - injury.expected_return_date).days
+        if injury.status != InjuryStatus.FIT and injury.expected_return_date and injury.expected_return_date < date.today() else 0,
+        "days_until_return": (injury.expected_return_date - date.today()).days
+        if injury.status != InjuryStatus.FIT and injury.expected_return_date and injury.expected_return_date >= date.today() else None,
         "updated_at": injury.updated_at,
     }
     if with_updates:

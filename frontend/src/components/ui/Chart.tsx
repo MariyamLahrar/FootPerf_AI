@@ -119,6 +119,20 @@ function darken(value: unknown, key = ""): unknown {
   return value;
 }
 
+/** Valeur d'infobulle lisible : arrondi a 2 decimales au format francais, jamais de « 8.870000000000001 ». */
+export function formatChartValue(value: unknown): string {
+  if (value === null || value === undefined || value === "-" || value === "") return "—";
+  if (Array.isArray(value)) return value.map(formatChartValue).join(" · ");
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }) : String(value);
+}
+
+/** Infobulles homogenes : fond sombre dans les deux themes et valeurs arrondies, sauf formateur explicite. */
+function withTooltip(tooltip: EChartsOption["tooltip"]): EChartsOption["tooltip"] {
+  if (!tooltip || Array.isArray(tooltip)) return tooltip;
+  return { valueFormatter: (v: unknown) => formatChartValue(v), ...tooltip, ...tooltipStyle, textStyle: { ...tooltipStyle.textStyle } } as EChartsOption["tooltip"];
+}
+
 interface ChartProps {
   option: EChartsOption;
   height?: number;
@@ -140,6 +154,7 @@ export const Chart = memo(function Chart({ option, height = 280, exportName, loa
       textStyle: { fontFamily: "Inter, Segoe UI, sans-serif" },
       animationDuration: 500,
       ...option,
+      tooltip: withTooltip(option.tooltip),
     };
     if (exportName) {
       base.toolbox = {

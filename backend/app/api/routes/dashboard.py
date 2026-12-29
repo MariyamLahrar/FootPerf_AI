@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import AdminUser, DbSession
+from app.core.config import get_settings
 from app.models.sport import (
     POSITION_GROUPS,
     ActivityLog,
@@ -192,9 +193,20 @@ def admin_dashboard(
             "matches": len(matches),
             "matches_played": len(played),
             "trainings": len(trainings),
+            "trainings_completed": len(completed),
+            "trainings_planned": sum(1 for s in trainings if s.status == TrainingStatus.PLANNED),
+            "trainings_cancelled": sum(1 for s in trainings if s.status == TrainingStatus.CANCELLED),
             "active_accounts": active_accounts,
             "availability_rate": ratio(available, len(players)),
             "unavailable_players": len(absences),
+        },
+        # Portee des indicateurs : les comptes et l'activite recente sont toujours globaux (plateforme) ;
+        # le staff compte les membres affectes aux equipes filtrees ; la disponibilite est celle du jour.
+        "scope": {
+            "filtered": bool(team_id or season or date_from or date_to),
+            "global_kpis": ["active_accounts", "activity"],
+            "availability": "today",
+            "data_label": "Données de démonstration (fictives)" if get_settings().environment in ("test", "demo") else "Données de la plateforme",
         },
         "charts": {
             "positions": [

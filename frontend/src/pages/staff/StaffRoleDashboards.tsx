@@ -5,7 +5,7 @@
  * que des donnees reelles : aucune valeur absente n'est remplacee par zero.
  */
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   Activity,
   BarChart3,
@@ -69,14 +69,26 @@ import type { MatchResult } from "../../types";
 export interface DashFilters {
   teamId: string;
   season: string;
+  /** Fenetre glissante en jours (indicateurs « des N derniers jours » : apercu, charge). */
   days: string;
+  /** Bornes effectives de la periode (inclusives), appliquees aux statistiques de match. */
+  dateFrom: string;
+  dateTo: string;
+  custom: boolean;
 }
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+const periodText = (f: DashFilters) => (f.custom ? `du ${frDay(f.dateFrom)} au ${frDay(f.dateTo)}` : `${f.days} derniers jours`);
 
 const RESULT_COLORS = { W: "#10B981", D: "#F59E0B", L: "#EF4444" } as const;
 const DAY_MS = 86_400_000;
 const stripFictif = (value: string) => value.replace(/\s*\(fictif\)/, "");
 const byDate = <T extends { date: string }>(rows: T[]) => [...rows].sort((a, b) => a.date.localeCompare(b.date));
-const daysUntil = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS);
+/** Jours calendaires entre aujourd'hui (fuseau local) et une date AAAA-MM-JJ : 0 aujourd'hui, negatif si depassee. */
+const daysUntil = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const now = new Date();
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / DAY_MS);
+};
 
 function lineupSlots(match: StaffMatchDetail): (PitchPlayer | null)[] {
   const starters = match.stats.filter((s) => s.is_starter);
@@ -557,8 +569,9 @@ export function AnalystDashboard({ filters }: { data: OverviewData; filters: Das
   const [scatter, setScatter] = useState<"xg" | "minutes">("xg");
   const [positionKey, setPositionKey] = useState<"goals_per90" | "pass_accuracy" | "duel_success" | "defensive_actions_per90">("pass_accuracy");
   const stats = useQuery({
-    queryKey: ["staff", "statistics", "dash", filters.teamId, filters.season],
-    queryFn: () => staffApi.statistics({ team_id: filters.teamId, season: filters.season }),
+    queryKey: ["staff", "statistics", "dash", filters.teamId, filters.season, filters.dateFrom, filters.dateTo],
+    queryFn: () => staffApi.statistics({ team_id: filters.teamId, season: filters.season, date_from: filters.dateFrom, date_to: filters.dateTo }),
+    placeholderData: keepPreviousData,
     enabled: ctx.can("view_performance"),
   });
   const s = stats.data;
@@ -568,8 +581,8 @@ export function AnalystDashboard({ filters }: { data: OverviewData; filters: Das
   const [selected, setSelected] = useState<string[]>([]);
   const compareIds = selected.length >= 2 ? selected : topIds;
   const compare = useQuery({
-    queryKey: ["staff", "compare", "dash", compareIds],
-    queryFn: () => staffApi.compare(compareIds, {}),
+    queryKey: ["staff", "compare", "dash", compareIds, filters.dateFrom, filters.dateTo],
+    queryFn: () => staffApi.compare(compareIds, { date_from: filters.dateFrom, date_to: filters.dateTo }),
     enabled: ctx.can("view_performance") && compareIds.length >= 2,
   });
   const num = (v: unknown) => (typeof v === "number" ? v : null);
@@ -615,12 +628,12 @@ export function AnalystDashboard({ filters }: { data: OverviewData; filters: Das
   return (
     <div className="dash">
       <div className="kpi-grid kpi-grid-4">
-        <KpiCard label="Matchs analysés" value={record?.played ?? null} icon={ClipboardList} tone="slate" footnote={record ? `${record.wins} V · ${record.draws} N · ${record.losses} D` : undefined} to="/staff/statistiques" />
+        <KpiCard label="Matchs analysés" value={record?.played ?? null} icon={ClipboardList} tone="slate" footnote={record ? `${record.wins} V · ${record.draws} N · ${record.losses} D — ${periodText(filters)}` : periodText(filters)} to="/staff/statistiques" />
         <KpiCard label="Minutes jouées" value={players.length ? (sum(players.map((p) => num(p.minutes))) ?? 0).toLocaleString("fr-FR") : null} unit=" min" icon={Timer} tone="blue" footnote={`${players.length} joueur(s) avec statistiques`} />
         <KpiCard label="Buts · Passes D." value={players.length ? `${sum(players.map((p) => num(p.goals))) ?? 0} · ${sum(players.map((p) => num(p.assists))) ?? 0}` : null} icon={Goal} tone="green" trend={matches.map((m) => m.goals_for)} footnote="Buts de l’équipe par match (courbe)" />
         <KpiCard label="xG cumulé" value={xgTotal === null ? null : Math.round(xgTotal * 100) / 100} icon={Target} tone="violet" trend={matches.map((m) => m.xg)} footnote={xgTotal !== null && record ? `Buts réels : ${record.goals_for}` : "xG non renseigné"} hint="Somme des buts attendus (xG) saisis match par match. Absent si aucune valeur n’est saisie." />
-        <KpiCard label="Précision des passes" value={record?.pass_accuracy ?? null} unit=" %" icon={Footprints} tone="green" trend={matches.map((m) => m.pass_accuracy)} footnote="Moyenne collective" />
-        <KpiCard label="Duels gagnés" value={record?.duel_success ?? null} unit=" %" icon={Swords} tone="amber" trend={matches.map((m) => m.duel_success)} footnote="Moyenne collective" />
+        <KpiCard label="Précision des passes" value={record?.pass_accuracy ?? null} unit=" %" icon={Footprints} tone="green" trend={matches.map((m) => m.pass_accuracy)} footnote="Moyenne des matchs de la période" />
+        <KpiCard label="Duels gagnés" value={record?.duel_success ?? null} unit=" %" icon={Swords} tone="amber" trend={matches.map((m) => m.duel_success)} footnote="Moyenne des matchs de la période" />
         <KpiCard label="Tirs cadrés" value={totalShots ? Math.round(((onTarget ?? 0) / totalShots) * 1000) / 10 : null} unit=" %" icon={Crosshair} tone="red" footnote={totalShots ? `${onTarget} / ${totalShots} tirs` : "Aucun tir saisi"} />
         <KpiCard label="Buts encaissés" value={record?.goals_against ?? null} icon={Shield} tone="slate" trend={matches.map((m) => m.goals_against)} footnote={record?.played ? `${(record.goals_against / record.played).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} par match` : undefined} />
       </div>
@@ -742,7 +755,7 @@ export function AnalystDashboard({ filters }: { data: OverviewData; filters: Das
             span={4}
             icon={Users}
             title="Performances par poste"
-            subtitle="Moyenne par ligne de jeu"
+            subtitle={`Taux agrégés par ligne (${periodText(filters)}) : réussis / tentés cumulés ; buts et actions défensives pour 90 min cumulées`}
             className="chart-card"
             actions={
               <select className="dash-select" aria-label="Indicateur par poste" value={positionKey} onChange={(e) => setPositionKey(e.target.value as typeof positionKey)}>
@@ -890,20 +903,25 @@ export function MedicalDashboard({ data, filters }: { data: OverviewData; filter
         </Panel>
 
         <Panel span={4} icon={CalendarDays} title="Calendrier des retours prévus" subtitle={new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}>
-          <MiniCalendar events={upcomingReturns.map((i) => ({ date: i.expected_return_date as string, label: `${i.player_name} — retour prévu`, overdue: i.overdue }))} />
-          <p className="dash-note">Pastille verte : retour prévu · rouge : dossier en retard. Dates saisies par le staff médical.</p>
+          <MiniCalendar events={upcomingReturns.map((i) => ({ date: i.expected_return_date as string, label: i.overdue ? `${i.player_name} — retour prévu dépassé de ${i.overdue_days ?? "?"} j` : `${i.player_name} — retour prévu`, overdue: i.overdue }))} />
+          <ul className="calendar-legend" aria-label="Légende du calendrier">
+            <li><i className="is-event" /> Retour prévu (date future)</li>
+            <li><i className="is-overdue" /> Date prévue dépassée, dossier ouvert</li>
+            <li><i className="is-today" /> Aujourd’hui</li>
+          </ul>
+          <p className="dash-note">Dates saisies par le staff médical ; une date dépassée ne rend jamais le joueur apte automatiquement.</p>
         </Panel>
-        <Panel span={4} icon={CalendarClock} title="Prochains retours prévus" subtitle="Par date prévisionnelle">
+        <Panel span={4} icon={CalendarClock} title="Échéances de retour" subtitle="Dépassées (dossier ouvert) puis à venir, par date prévisionnelle">
           {upcomingReturns.length ? (
             <ul className="dash-list">
               {upcomingReturns.slice(0, 6).map((i) => {
-                const d = daysUntil(i.expected_return_date as string);
+                const d = i.overdue ? -(i.overdue_days ?? -daysUntil(i.expected_return_date as string)) : i.days_until_return ?? daysUntil(i.expected_return_date as string);
                 return (
                   <li key={i.id}>
                     <Link to={`/staff/blessures/${i.id}`} className="dash-row">
                       <span className="dash-row-copy"><strong>{i.player_name}</strong><small>{formatDate(i.expected_return_date as string)} · {i.team_name ?? ""}</small></span>
                     </Link>
-                    <Badge tone={i.overdue || d < 0 ? "red" : d <= 7 ? "amber" : "blue"}>{d < 0 ? `dépassé (${-d} j)` : d === 0 ? "aujourd’hui" : `J-${d}`}</Badge>
+                    <Badge tone={i.overdue || d < 0 ? "red" : d <= 7 ? "amber" : "blue"}>{d < 0 ? `dépassé de ${-d} j` : d === 0 ? "aujourd’hui" : `J-${d}`}</Badge>
                   </li>
                 );
               })}

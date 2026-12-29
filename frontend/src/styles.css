@@ -738,6 +738,23 @@ select.input-sm { width: auto; min-width: 110px; padding-right: 26px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .kpi-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compact-table td, .compact-table th { padding: 8px 10px; font-size: 11px; }
+/* Journal medical : colonnes proportionnees, action renvoyee a la ligne (pas de defilement horizontal). */
+.medical-log { table-layout: fixed; width: 100%; min-width: 0; }
+.medical-log th:nth-child(1), .medical-log td:nth-child(1) { width: 22%; }
+.medical-log th:nth-child(2), .medical-log td:nth-child(2) { width: 26%; }
+.medical-log th:nth-child(4), .medical-log td:nth-child(4) { width: 20%; }
+.medical-log td { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; vertical-align: top; }
+@media (max-width: 640px) {
+  .medical-log thead { display: none; }
+  .medical-log, .medical-log tbody, .medical-log tr, .medical-log td { display: block; width: 100% !important; }
+  .medical-log tr { padding: 8px 0; border-bottom: 1px solid var(--line, #E2E8F0); }
+  .medical-log td { border: 0; padding: 2px 10px; }
+  .medical-log td:nth-child(3) { font-weight: 600; }
+}
+/* Comparaison de joueurs : colonnes egales, noms longs renvoyes a la ligne (pas de defilement inutile). */
+.compare-table { table-layout: fixed; width: 100%; min-width: 0; }
+.compare-table th, .compare-table td { white-space: normal; overflow-wrap: anywhere; }
+.compare-table th:first-child, .compare-table td:first-child { width: 34%; }
 
 /* Hero du tableau de bord */
 .player-hero-card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px; overflow: hidden; padding: 24px 26px; border-radius: 16px; color: #fff; background: radial-gradient(circle at 85% 20%, #10b98155, transparent 45%), linear-gradient(120deg, #0f172a 0%, #12324a 55%, #065f46 120%); box-shadow: 0 14px 34px #0f172a26; }

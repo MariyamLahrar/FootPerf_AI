@@ -6,7 +6,7 @@ import { AiTeamOverviewCard } from "../../components/ai/AiInsights";
 import { DashHero, DashSkeleton, greeting } from "../../components/dashboard/Dash";
 import { StaffGate } from "../../components/staff/StaffUI";
 import { Badge } from "../../components/ui/Badge";
-import { SelectInput } from "../../components/ui/Field";
+import { SelectInput, TextInput } from "../../components/ui/Field";
 import { QueryState } from "../../components/ui/QueryState";
 import { formatDateTime, formatWeekday } from "../../lib/format";
 import { staffApi, useStaffContext, type StaffEvent } from "../../lib/staffApi";
@@ -16,7 +16,22 @@ const PERIODS = [
   { value: "7", label: "7 derniers jours" },
   { value: "30", label: "30 derniers jours" },
   { value: "90", label: "90 derniers jours" },
+  { value: "custom", label: "Période personnalisée" },
 ];
+const DAY = 86_400_000;
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Fenetre effective : N derniers jours (jusqu'a aujourd'hui) ou dates choisies (bornes inclusives). */
+function periodRange(days: string, from: string, to: string) {
+  const today = isoDay(new Date());
+  if (days !== "custom") {
+    return { dateFrom: isoDay(new Date(Date.now() - (Number(days) - 1) * DAY)), dateTo: today, overviewDays: days };
+  }
+  const end = to && to <= today ? to : today;
+  const start = from && from <= end ? from : end;
+  const span = Math.round((new Date(`${today}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / DAY) + 1;
+  return { dateFrom: start, dateTo: end, overviewDays: String(Math.min(180, Math.max(7, span))) };
+}
 
 const PROFILE_EYEBROW: Record<string, string> = {
   coach: "Tactique · préparation des matchs · gestion collective",
@@ -60,14 +75,17 @@ function DashboardContent() {
   const [teamId, setTeamId] = useState("");
   const [season, setSeason] = useState("");
   const [days, setDays] = useState("30");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const range = periodRange(days, customFrom, customTo);
   const query = useQuery({
-    queryKey: ["staff", "overview", teamId, season, days],
-    queryFn: () => staffApi.overview({ team_id: teamId, season, days }),
+    queryKey: ["staff", "overview", teamId, season, range.overviewDays],
+    queryFn: () => staffApi.overview({ team_id: teamId, season, days: range.overviewDays }),
     placeholderData: keepPreviousData,
   });
   const me = context.data;
   const data = query.data;
-  const filters: DashFilters = { teamId, season, days };
+  const filters: DashFilters = { teamId, season, days: range.overviewDays, dateFrom: range.dateFrom, dateTo: range.dateTo, custom: days === "custom" };
   const profile = me?.member.profile;
 
   return (
@@ -93,6 +111,15 @@ function DashboardContent() {
               )}
               <SelectInput aria-label="Saison" value={season} placeholder="Toutes les saisons" options={me.seasons.map((s) => ({ value: s, label: s }))} onChange={(e) => setSeason(e.target.value)} />
               <SelectInput aria-label="Période" value={days} options={PERIODS} onChange={(e) => setDays(e.target.value)} />
+              {days === "custom" && (
+                <>
+                  <TextInput type="date" aria-label="Début de la période" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} />
+                  <TextInput type="date" aria-label="Fin de la période" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} />
+                </>
+              )}
+              {(teamId || season || days !== "30") && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setTeamId(""); setSeason(""); setDays("30"); setCustomFrom(""); setCustomTo(""); }}>Réinitialiser</button>
+              )}
             </div>
           }
         />

@@ -198,6 +198,10 @@ export interface Injury {
   confidential_notes: string | null;
   days_out: number;
   overdue: boolean;
+  /** Jours de retard sur la date previsionnelle (dossier ouvert), recalcules par le serveur a chaque lecture. */
+  overdue_days?: number;
+  /** Jours restants avant la date previsionnelle (echeance future), sinon null. */
+  days_until_return?: number | null;
   updated_at: string;
 }
 

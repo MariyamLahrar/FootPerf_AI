@@ -98,8 +98,8 @@ function AvailabilityContent() {
                   </table>
                 </div>
               </section>
-              <SectionCard title="Absences non médicales" subtitle="Suspensions, sélections, autorisations, raisons personnelles" className="staff-section">
-                {data.absences.length === 0 ? <EmptyState compact title="Aucune absence" description="Aucune absence non médicale enregistrée." /> : (
+              <SectionCard title="Historique des absences" subtitle="Absences médicales (motif non détaillé) et non médicales : suspensions, sélections, autorisations, raisons personnelles" className="staff-section">
+                {data.absences.length === 0 ? <EmptyState compact title="Aucune absence" description="Aucune absence enregistrée." /> : (
                   <ul className="recent-list">
                     {data.absences.map((a) => (
                       <li key={a.id}>
@@ -107,13 +107,19 @@ function AvailabilityContent() {
                           <strong>{a.player_name} — {a.label}</strong>
                           <small>Du {formatDate(a.start_date)}{a.end_date ? ` au ${formatDate(a.end_date)}` : ""}{a.note ? ` · ${a.note}` : ""}</small>
                         </div>
-                        {a.is_active && <Badge tone="amber">En cours</Badge>}
+                        <Badge tone={a.type === "medical" ? "red" : "slate"}>{a.type === "medical" ? "Médicale" : "Non médicale"}</Badge>
+                        {a.is_active ? <Badge tone="amber">En cours</Badge> : <Badge tone="slate">Terminée</Badge>}
                         {a.editable && data.can_manage && <button type="button" className="icon-button" aria-label="Modifier l’absence" onClick={() => setEditing(a)}><Pencil size={14} /></button>}
                       </li>
                     ))}
                   </ul>
                 )}
-                {data.can_medical && <p className="muted-note" style={{ marginTop: 10 }}><Stethoscope size={13} /> Les absences médicales se gèrent depuis <Link to="/staff/blessures">les dossiers de blessure</Link>.</p>}
+                <p className="muted-note" style={{ marginTop: 10 }}>
+                  <Stethoscope size={13} /> Deux statuts indépendants : l’<strong>absence</strong> (disponibilité partageable, dates) et le <strong>dossier médical</strong> (suivi, réservé au staff médical).
+                  Une absence médicale suit le dossier : sans date de retour future, le joueur reste indisponible jusqu’à la décision du staff médical ;
+                  un dossier peut rester ouvert pour le suivi. Une date de retour dépassée ne rend jamais un joueur apte automatiquement.
+                  {data.can_medical && <> Les absences médicales se gèrent depuis <Link to="/staff/blessures">les dossiers de blessure</Link>.</>}
+                </p>
               </SectionCard>
             </div>
           </div>
@@ -234,7 +240,7 @@ function InjuriesContent() {
               {data.items.length === 0 ? <div className="table-empty"><EmptyState title="Aucun dossier" description="Aucune blessure pour ces critères." /></div> : (
                 <div className="table-scroll">
                   <table className="data-table">
-                    <thead><tr><th>Joueur</th><th>Blessure</th><th>Date</th><th>Contexte</th><th>Gravité</th><th>Statut</th><th>Retour prévu</th><th>Jours</th></tr></thead>
+                    <thead><tr><th>Joueur</th><th>Blessure</th><th>Date</th><th>Contexte</th><th>Gravité</th><th>Statut</th><th>Retour prévu</th><th title="Dossier ouvert : jours depuis la blessure. Dossier clos : jusqu’au retour effectif.">Jours d’absence</th></tr></thead>
                     <tbody>
                       {data.items.map((i) => (
                         <tr key={i.id}>
@@ -244,8 +250,11 @@ function InjuriesContent() {
                           <td>{contextLabels[i.context]}</td>
                           <td>{severityLabels[i.severity]}</td>
                           <td><Badge tone={injuryStatusTones[i.status]}>{i.status_label}</Badge></td>
-                          <td>{i.actual_return_date ? `Revenu le ${formatDate(i.actual_return_date)}` : i.expected_return_date ? formatDate(i.expected_return_date) : "—"} {i.overdue && <Badge tone="red">Dépassé</Badge>}</td>
-                          <td>{i.days_out}</td>
+                          <td>
+                            {i.actual_return_date ? `Revenu le ${formatDate(i.actual_return_date)}` : i.expected_return_date ? formatDate(i.expected_return_date) : "Non renseigné"}{" "}
+                            {i.overdue ? <Badge tone="red">Dépassé de {i.overdue_days ?? "?"} j</Badge> : i.days_until_return != null ? <small className="cell-sub">dans {i.days_until_return} j</small> : null}
+                          </td>
+                          <td>{i.days_out} j{i.status !== "fit" && <small className="cell-sub">en cours</small>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -379,14 +388,14 @@ function InjuryDetailContent() {
                 <div className="detail-hero-title">
                   <h1>{injury.injury_type} — {injury.body_area}</h1>
                   <Badge tone={injuryStatusTones[injury.status]}>{injury.status_label}</Badge>
-                  {injury.overdue && <Badge tone="red">Retour dépassé</Badge>}
+                  {injury.overdue && <Badge tone="red">Retour prévu dépassé de {injury.overdue_days ?? "?"} j — dossier à revoir</Badge>}
                 </div>
                 <p><Link to={`/staff/joueurs/${injury.player_id}`}>{injury.player_name}</Link> · {injury.team_name}</p>
                 <div className="hero-facts">
                   <span><CalendarClock size={14} /> Le {formatDate(injury.injury_date)} ({contextLabels[injury.context].toLowerCase()})</span>
                   <span>Gravité {severityLabels[injury.severity].toLowerCase()}</span>
                   <span>{injury.side ? sideLabels[injury.side] : "Côté non précisé"}</span>
-                  <span>{injury.days_out} jour(s) d’absence</span>
+                  <span>{injury.days_out} jour(s) d’absence{injury.status !== "fit" ? " (en cours)" : ""}</span>
                   <span>Retour prévu : {injury.expected_return_date ? formatDate(injury.expected_return_date) : "—"}{injury.actual_return_date ? ` · effectif le ${formatDate(injury.actual_return_date)}` : ""}</span>
                 </div>
               </div>
@@ -515,7 +524,7 @@ function MedicalContent() {
                             <Link to={`/staff/blessures/${i.id}`}><strong>{i.player_name}</strong></Link>
                             <small>{i.injury_type} · {i.days_out} j · retour {i.expected_return_date ? formatDate(i.expected_return_date) : "non fixé"}</small>
                           </div>
-                          {i.overdue && <Badge tone="red">Dépassé</Badge>}
+                          {i.overdue ? <Badge tone="red">Dépassé de {i.overdue_days ?? "?"} j</Badge> : i.days_until_return != null ? <Badge tone="blue">J-{i.days_until_return}</Badge> : null}
                         </li>
                       ))}
                     </ul>
@@ -525,23 +534,24 @@ function MedicalContent() {
             })}
           </div>
           <div className="staff-two">
-            <SectionCard title="Retours prévus" icon={<CalendarClock size={15} />} className="staff-section">
-              {upcoming.length === 0 ? <EmptyState compact title="Aucun retour prévu" description="Aucune date de retour à venir." /> : (
+            <SectionCard title="Échéances de retour" icon={<CalendarClock size={15} />} subtitle="Prochaines échéances (futures), puis échéances dépassées à revoir" className="staff-section">
+              <div className="cal-list-day">Prochaines échéances</div>
+              {upcoming.length === 0 ? <EmptyState compact title="Aucune échéance future" description="Aucune date de retour à venir." /> : (
                 <ul className="recent-list">
                   {upcoming.map((i) => (
                     <li key={i.id}>
                       <div><Link to={`/staff/blessures/${i.id}`}><strong>{i.player_name}</strong></Link><small>{i.team_name} · {i.status_label}</small></div>
-                      <Badge tone="blue">{formatDate(i.expected_return_date!)}</Badge>
+                      <Badge tone="blue">{formatDate(i.expected_return_date!)} · J-{i.days_until_return ?? "?"}</Badge>
                     </li>
                   ))}
                 </ul>
               )}
               {items.some((i) => i.overdue) && (
                 <>
-                  <div className="cal-list-day">Relances (retour dépassé)</div>
+                  <div className="cal-list-day">Échéances dépassées (dossier encore ouvert)</div>
                   <ul className="recent-list">
                     {items.filter((i) => i.overdue).map((i) => (
-                      <li key={i.id}><div><Link to={`/staff/blessures/${i.id}`}><strong>{i.player_name}</strong></Link><small>Retour prévu le {formatDate(i.expected_return_date!)} — étape à mettre à jour</small></div><Badge tone="red">À relancer</Badge></li>
+                      <li key={i.id}><div><Link to={`/staff/blessures/${i.id}`}><strong>{i.player_name}</strong></Link><small>Retour prévu le {formatDate(i.expected_return_date!)}, dépassé de {i.overdue_days ?? "?"} jour(s) — étape à mettre à jour (aucune aptitude automatique)</small></div><Badge tone="red">À revoir</Badge></li>
                     ))}
                   </ul>
                 </>
@@ -550,8 +560,8 @@ function MedicalContent() {
             <SectionCard title="Journal des accès" icon={<Eye size={15} />} subtitle="Traçabilité des consultations et modifications des données médicales" className="staff-section">
               <QueryState isLoading={audit.isLoading} error={audit.error}>
                 {audit.data?.length === 0 ? <EmptyState compact title="Journal vide" description="Aucun accès enregistré." /> : (
-                  <div className="table-scroll" style={{ maxHeight: 380 }}>
-                    <table className="data-table compact-table">
+                  <div className="table-scroll medical-log-scroll" style={{ maxHeight: 380 }}>
+                    <table className="data-table compact-table medical-log">
                       <thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Joueur</th></tr></thead>
                       <tbody>
                         {audit.data?.slice(0, 80).map((a) => (

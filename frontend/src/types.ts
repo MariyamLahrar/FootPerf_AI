@@ -358,10 +358,15 @@ export interface AdminDashboardData {
     matches: number;
     matches_played: number;
     trainings: number;
+    trainings_completed?: number;
+    trainings_planned?: number;
+    trainings_cancelled?: number;
     active_accounts: number;
     availability_rate: number | null;
     unavailable_players: number;
   };
+  /** Portee des indicateurs (comptes et activite toujours globaux) et nature des donnees. */
+  scope?: { filtered: boolean; global_kpis: string[]; availability: string; data_label: string };
   charts: {
     positions: { label: string; value: number }[];
     teams: { label: string; value: number }[];

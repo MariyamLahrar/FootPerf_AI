@@ -377,7 +377,7 @@ function ComparePlayers() {
               </div>
               <section className="panel-card table-card">
                 <div className="table-scroll">
-                  <table className="data-table compact-table">
+                  <table className="data-table compact-table compare-table">
                     <thead><tr><th>Indicateur</th>{data.players.map((p) => <th key={p.player_id}>{p.name}<br /><small>{positionText(p.position)} · {p.team_name}</small></th>)}</tr></thead>
                     <tbody>
                       {metricKeys.map((key) => (
@@ -387,18 +387,37 @@ function ComparePlayers() {
                   </table>
                 </div>
               </section>
-              <Chart
-                height={260}
-                option={cartesian(
-                  ["Buts/90", "xG/90", "Passes %/10", "Duels %/10", "Actions déf./90"],
-                  data.players.map((p, i) => ({
-                    name: p.name,
-                    type: "bar" as const,
-                    color: CHART_COLORS[i],
-                    data: [p.totals.goals_per90, p.totals.xg_per90, p.totals.pass_accuracy == null ? null : p.totals.pass_accuracy / 10, p.totals.duel_success == null ? null : p.totals.duel_success / 10, p.totals.defensive_actions_per90],
-                  })),
-                )}
-              />
+              <div className="staff-two">
+                <SectionCard title="Volumes pour 90 minutes" subtitle={`Valeurs brutes, même période (${formatDate(data.period[0] ?? "")} → ${formatDate(data.period[1] ?? "")})`} className="staff-section">
+                  <Chart
+                    height={250}
+                    option={cartesian(
+                      ["Buts / 90 min", "xG / 90 min", "Actions déf. / 90 min"],
+                      data.players.map((p, i) => ({
+                        name: p.name,
+                        type: "bar" as const,
+                        color: CHART_COLORS[i],
+                        data: [p.totals.goals_per90 ?? null, p.totals.xg_per90 ?? null, p.totals.defensive_actions_per90 ?? null],
+                      })),
+                    )}
+                  />
+                </SectionCard>
+                <SectionCard title="Taux de réussite (%)" subtitle="Pourcentages réels, sans normalisation ; valeur absente si aucune tentative" className="staff-section">
+                  <Chart
+                    height={250}
+                    option={cartesian(
+                      ["Passes réussies", "Duels gagnés", "Dribbles réussis"],
+                      data.players.map((p, i) => ({
+                        name: p.name,
+                        type: "bar" as const,
+                        color: CHART_COLORS[i],
+                        data: [p.totals.pass_accuracy ?? null, p.totals.duel_success ?? null, p.totals.dribble_success ?? null],
+                      })),
+                      { yMax: 100, unit: " %" },
+                    )}
+                  />
+                </SectionCard>
+              </div>
               <RulesNote rules={data.rules} />
             </>
           )}

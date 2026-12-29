@@ -105,7 +105,7 @@ export function AdminDashboard() {
         subtitle="Effectifs, activité sportive, comptes et disponibilité, calculés en temps réel depuis PostgreSQL. Les motifs médicaux ne sont jamais détaillés."
         chips={
           <>
-            <span className="hero-chip is-green"><i className="live-dot" /> Données réelles</span>
+            <span className="hero-chip is-green"><i className="live-dot" /> {query.data?.scope?.data_label ?? "Données de la plateforme"}</span>
             {data && <span className="hero-chip"><Shield size={12} /> {data.kpis.teams} équipe(s) active(s)</span>}
             {record && data && data.charts.results.length > 0 && <span className="hero-chip"><Trophy size={12} /> {record.W} V · {record.D} N · {record.L} D</span>}
           </>
@@ -136,11 +136,11 @@ export function AdminDashboard() {
               <div className={`kpi-grid kpi-grid-4${query.isFetching ? " is-refreshing" : ""}`}>
                 <KpiCard label="Joueurs" value={data.kpis.players} icon={UsersRound} footnote="Profils sportifs actifs" to="/admin/joueurs" hint="Joueurs au statut actif (y compris non affectés lorsque aucun filtre d’équipe n’est appliqué)." />
                 <KpiCard label="Équipes" value={data.kpis.teams} icon={Shield} tone="blue" footnote="Équipes actives" to="/admin/equipes" />
-                <KpiCard label="Membres STAFF" value={data.kpis.staff} icon={UserCheck} tone="violet" footnote="Membres actifs" to="/admin/staff" />
-                <KpiCard label="Comptes actifs" value={data.kpis.active_accounts} icon={KeyRound} tone="slate" footnote="Accès autorisés à la plateforme" to="/admin/utilisateurs" />
+                <KpiCard label="Membres STAFF" value={data.kpis.staff} icon={UserCheck} tone="violet" footnote={data.scope?.filtered ? "Affectés aux équipes filtrées" : "Membres actifs"} to="/admin/staff" hint="Avec un filtre d’équipe ou de saison : membres du staff affectés à ces équipes. Un membre affecté à plusieurs équipes est compté une fois." />
+                <KpiCard label="Comptes actifs" value={data.kpis.active_accounts} icon={KeyRound} tone="slate" footnote="Indicateur global de la plateforme" to="/admin/utilisateurs" hint="Comptes utilisateurs actifs, tous rôles : indicateur global, non filtré par équipe ni par période. Un compte n’est pas un joueur de l’effectif." />
                 <KpiCard label="Matchs" value={data.kpis.matches} icon={Swords} tone="amber" footnote={`${data.kpis.matches_played} joué(s)`} trend={monthly.trendMatches} delta={delta("matches")} to="/admin/matchs" hint="Matchs non archivés du périmètre filtré. La variation compare le nombre de matchs du mois en cours à celui du mois précédent." />
-                <KpiCard label="Entraînements" value={data.kpis.trainings} icon={Dumbbell} tone="green" footnote="Séances non annulées" trend={monthly.trendTrainings} delta={delta("trainings")} to="/admin/entrainements" hint="Séances non archivées. Variation : mois en cours vs mois précédent." />
-                <KpiCard label="Disponibilité" value={data.kpis.availability_rate === null ? null : Math.round(data.kpis.availability_rate)} unit=" %" icon={ShieldCheck} tone="green" footnote="Effectif disponible aujourd’hui" to="/admin/disponibilite" hint="Part des joueurs actifs sans absence en cours (tous motifs confondus)." />
+                <KpiCard label="Entraînements" value={data.kpis.trainings} icon={Dumbbell} tone="green" footnote={data.kpis.trainings_completed !== undefined ? `${data.kpis.trainings_completed} réalisée(s) · ${data.kpis.trainings_planned ?? 0} planifiée(s)${data.kpis.trainings_cancelled ? ` · ${data.kpis.trainings_cancelled} annulée(s)` : ""}` : "Séances enregistrées"} trend={monthly.trendTrainings} delta={delta("trainings")} to="/admin/entrainements" hint="Séances non archivées. Variation : mois en cours vs mois précédent." />
+                <KpiCard label="Disponibilité actuelle" value={data.kpis.availability_rate === null ? null : Math.round(data.kpis.availability_rate)} unit=" %" icon={ShieldCheck} tone="green" footnote="Effectif disponible aujourd’hui" to="/admin/disponibilite" hint="Part des joueurs actifs sans absence en cours (tous motifs confondus)." />
                 <KpiCard label="Indisponibles" value={data.kpis.unavailable_players} icon={UserX} tone="red" footnote="Absences en cours" to="/admin/disponibilite" />
               </div>
 
@@ -302,7 +302,7 @@ export function AdminDashboard() {
                     <p className="dash-note">Aucune connexion enregistrée.</p>
                   )}
                 </Panel>
-                <Panel span={4} icon={Activity} title="Activité récente" subtitle="Journal des actions">
+                <Panel span={4} icon={Activity} title="Activité récente" subtitle="Journal global des actions (non filtré)">
                   {data.recent_activity.length ? (
                     <ul className="activity-list">
                       {data.recent_activity.map((a) => (
