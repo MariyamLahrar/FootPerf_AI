@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
 import {
@@ -16,104 +16,11 @@ import {
   Table2,
 } from "lucide-react";
 import { Chart } from "../ui/Chart";
-import {
-  AssistantError,
-  assistantApi,
-  streamChat,
-  type AnswerMode,
-  type AssistantChart,
-  type AssistantResult,
-  type AssistantStatus,
-} from "../../lib/assistantApi";
+import { assistantApi, type AnswerMode, type AssistantChart, type AssistantResult, type AssistantStatus } from "../../lib/assistantApi";
+import { MAX_MESSAGES, ask, resetConversation, stopGeneration, useConversation, type ChatMessage } from "../../lib/assistantConversation";
 import "./assistant.css";
 
-// ------------------------------------------------------------------ conversation partagee (panneau et page)
-interface ChatMessage {
-  id: number;
-  role: "user" | "assistant";
-  text: string;
-  results?: AssistantResult[];
-  mode?: AnswerMode;
-  notices?: string[];
-  pending?: boolean;
-  phase?: "prepare" | "write";
-  error?: string;
-  question?: string;
-  timings?: { prepare_ms: number; first_token_ms?: number | null; total_ms: number };
-  startedAt?: number;
-}
-
-const MAX_MESSAGES = 30; // historique affiche (limite)
-const MAX_HISTORY = 4; // questions precedentes envoyees (reprise du joueur ou du sujet)
-const CLIENT_TIMEOUT_MS = 180_000;
-
-let messages: ChatMessage[] = [];
-let controller: AbortController | null = null;
-let nextId = 1;
-const listeners = new Set<() => void>();
-
-function setMessages(update: (current: ChatMessage[]) => ChatMessage[]) {
-  messages = update(messages).slice(-MAX_MESSAGES);
-  listeners.forEach((listener) => listener());
-}
-
-function patch(id: number, changes: Partial<ChatMessage> | ((m: ChatMessage) => Partial<ChatMessage>)) {
-  setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...(typeof changes === "function" ? changes(m) : changes) } : m)));
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function useConversation() {
-  return useSyncExternalStore(subscribe, () => messages);
-}
-
-export function resetConversation() {
-  controller?.abort();
-  controller = null;
-  setMessages(() => []);
-}
-
-async function ask(question: string, useLlm: boolean) {
-  const history = messages.filter((m) => m.role === "user").map((m) => m.text).slice(-MAX_HISTORY);
-  const userId = nextId++;
-  const id = nextId++;
-  setMessages((list) => [
-    ...list,
-    { id: userId, role: "user", text: question },
-    { id, role: "assistant", text: "", pending: true, phase: "prepare", question, startedAt: Date.now(), notices: [] },
-  ]);
-  controller?.abort();
-  const current = new AbortController();
-  controller = current;
-  const timer = window.setTimeout(() => current.abort("timeout"), CLIENT_TIMEOUT_MS);
-  try {
-    await streamChat(question, history, useLlm, (event) => {
-      if (event.type === "meta") patch(id, { results: event.results, mode: event.mode, phase: "write" });
-      else if (event.type === "token") patch(id, (m) => ({ text: m.text + event.text }));
-      else if (event.type === "notice") patch(id, (m) => ({ notices: [...(m.notices ?? []), event.message] }));
-      else if (event.type === "done") patch(id, { text: event.answer, mode: event.mode, timings: event.timings, pending: false });
-    }, current.signal);
-    patch(id, (m) => (m.pending ? { pending: false, error: "La réponse a été interrompue avant la fin." } : {}));
-  } catch (error) {
-    const aborted = current.signal.aborted;
-    const reason = current.signal.reason;
-    let message = "Le Coach Assistant est momentanément indisponible. Réessayez.";
-    if (aborted && reason === "timeout") message = "Délai d'attente dépassé : la réponse a pris trop de temps. Réessayez ou reformulez plus simplement.";
-    else if (aborted) message = "Génération arrêtée.";
-    else if (error instanceof AssistantError) message = error.message;
-    else if (error instanceof TypeError) message = "Serveur FootPerf injoignable. Vérifiez que l'API est démarrée.";
-    patch(id, { pending: false, error: message });
-  } finally {
-    window.clearTimeout(timer);
-    if (controller === current) controller = null;
-  }
-}
-
+// La conversation (liee a l'identite authentifiee) vit dans lib/assistantConversation.ts.
 // ------------------------------------------------------------------ rendu du texte (sans HTML injecte)
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
@@ -381,7 +288,7 @@ export function CoachChat({ variant, onClose, headerExtra }: { variant: "panel" 
           }}
         />
         {busy ? (
-          <button type="button" className="chat-stop" onClick={() => controller?.abort()} aria-label="Arrêter la génération" title="Arrêter">
+          <button type="button" className="chat-stop" onClick={stopGeneration} aria-label="Arrêter la génération" title="Arrêter">
             <Square size={14} />
           </button>
         ) : (

@@ -16,6 +16,7 @@ import {
   signInRequest,
   signOutRequest,
 } from "../lib/api";
+import { bindConversationOwner, conversationOwner, resetConversation } from "../lib/assistantConversation";
 import type { User } from "../types";
 
 interface AuthContextValue {
@@ -30,6 +31,24 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const CURRENT_USER_KEY = ["auth", "current-user"];
+// Onglets du meme navigateur : ils partagent le cookie de session ; une connexion ou une deconnexion dans l'un
+// recharge les autres, ce qui efface leur memoire (conversation, caches) avant toute nouvelle identite.
+// Un seul canal par onglet : un BroadcastChannel ne recoit pas ses propres messages.
+const authChannel: BroadcastChannel | null = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("footperf-auth");
+
+/** Sujet du jeton, lu sans verification : sert uniquement a EFFACER plus tot, jamais a accorder un acces. */
+function tokenSubject(token: string): string | null {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+function broadcast(type: "signin" | "signout") {
+  authChannel?.postMessage({ type });
+}
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [token, setToken] = useState<string | null>(() => getAccessToken());
@@ -52,9 +71,34 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .finally(() => setRestoring(false));
   }, [restoring]);
 
+  // Isolation des conversations et des caches : liee a l'identite verifiee par le serveur (/auth/me).
+  const verifiedId = token && userQuery.data ? String(userQuery.data.id) : null;
   useEffect(() => {
-    const onToken = (event: Event) => setToken((event as CustomEvent<string | null>).detail);
+    bindConversationOwner(verifiedId);
+  }, [verifiedId]);
+
+  useEffect(() => {
+    if (!authChannel) return;
+    authChannel.onmessage = () => {
+      resetConversation();
+      queryClient.clear();
+      window.location.reload();
+    };
+    return () => {
+      authChannel.onmessage = null;
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    const onToken = (event: Event) => {
+      const next = (event as CustomEvent<string | null>).detail;
+      if (!next || tokenSubject(next) !== conversationOwner()) resetConversation();
+      setToken(next);
+      // nouveau jeton (connexion ou rafraichissement) : l'identite est reverifiee par le serveur
+      if (next) void queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY });
+    };
     const onUnauthorized = () => {
+      resetConversation();
       setToken(null);
       queryClient.clear();
     };
@@ -69,9 +113,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signIn = useCallback(
     async (email: string, password: string) => {
       const response = await signInRequest(email, password);
+      // aucune donnee du compte precedent ne survit a une nouvelle connexion
+      resetConversation();
+      queryClient.clear();
       setAccessToken(response.access_token);
       try {
-        return await queryClient.fetchQuery({ queryKey: CURRENT_USER_KEY, queryFn: fetchCurrentUser, staleTime: 0 });
+        const user = await queryClient.fetchQuery({ queryKey: CURRENT_USER_KEY, queryFn: fetchCurrentUser, staleTime: 0 });
+        broadcast("signin");
+        return user;
       } catch (error) {
         setAccessToken(null);
         throw error;
@@ -81,9 +130,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const signOut = useCallback(async () => {
-    await signOutRequest();
-    setAccessToken(null);
-    queryClient.clear();
+    resetConversation(); // annule aussi une generation en cours : sa reponse ne sera jamais affichee
+    try {
+      await signOutRequest();
+    } finally {
+      setAccessToken(null);
+      queryClient.clear();
+      broadcast("signout");
+    }
   }, [queryClient]);
 
   const reloadUser = useCallback(() => queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY }), [queryClient]);
