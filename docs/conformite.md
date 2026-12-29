@@ -49,12 +49,12 @@ sous-phase qui traite le point ; le statut final est donné au § 2.
 | Données de démonstration | Seed idempotent | Incomplète (au plus 4 matchs par joueur) | `PROGRESS.md` | 14.6 |
 | Heatmaps de positionnement | Coordonnées de tracking absentes | N/A (données indisponibles, limite affichée) | `PROGRESS.md` | — |
 
-## 2. Statut final (30/12/2026, après les corrections de l'étape 14)
+## 2. Statut final (29/12/2026, après les corrections de l'étape 14)
 
 | Exigence | Statut final | Preuve |
 |---|---|---|
 | 12 modules fonctionnels | Non vérifiable | Liste absente du dépôt |
-| Trois espaces, six profils | Vérifiée | Tests backend, `smoke_ui`, isolation navigateur (9 scénarios) |
+| Trois espaces, six profils | Vérifiée | 165 tests backend (0 échec), isolation navigateur (9 scénarios), captures des six tableaux de bord |
 | Sept dimensions et IPG | Vérifiée (pondérations provisoires) | `test_kpi_ipg.py` |
 | Six dashboards (ADMIN, PLAYER, 4 STAFF) | Vérifiée | Captures étape 5 et étape 14 |
 | Neuf dashboards, cinq dashboards MVP | Non vérifiable | Définition absente du dépôt |
@@ -69,11 +69,18 @@ sous-phase qui traite le point ; le statut final est donné au § 2.
 | ML3 profilage | Vérifiée sur la base de démonstration (≥ 900 min par joueur) ; distance ≠ probabilité | `seed_demo_history`, `test_ai.py` |
 | ML4 écarts de fatigue | Vérifiée (expérimental) ; écart ≠ diagnostic | `test_ai.py` |
 | Page ADMIN « Prédictions IA » | Vérifiée | Route `/admin/predictions` |
-| Coach Assistant (compréhension, périodes, analyses, suivi) | Vérifiée (voir `docs/coach-assistant.md` § 9) | `test_assistant_engine.py`, campagne Qwen réelle 6 profils |
+| Coach Assistant (compréhension, périodes, analyses, suivi) | Vérifiée (voir `docs/coach-assistant.md` § 9) | `test_assistant_engine.py` ; campagne Qwen réelle, six profils : 32/32 (`docs/tests/phase14/campaign-results-2.json`) |
 | Confidentialité des conversations | Vérifiée (bug critique corrigé) | 9 scénarios navigateur (changement de compte, 4 profils STAFF, déconnexion pendant la génération, rechargement, jeton expiré, plusieurs onglets) |
 | Permissions et sécurité (ADMIN sans bien-être individuel) | Vérifiée | `test_ai.py`, `test_kpi_ipg.py`, audit 14.7 |
-| Mode sombre et lisibilité | Vérifiée sur captures ; contrôle visuel non exhaustif | Thèmes ECharts `footperf-light` / `footperf-dark`, captures |
+| Mode sombre et lisibilité | Vérifiée sur les six tableaux de bord et la page Performances (contrôle visuel non exhaustif des autres pages) | Thèmes ECharts `footperf-light` / `footperf-dark` ; `docs/captures/phase14/*-dark.png` |
+| Responsive (ordinateur, tablette, mobile) | Vérifiée : aucun débordement horizontal à 1366, 820 et 390 px après correction de deux défauts | `docs/tests/phase14/ui-checks.json` |
 | Mention « VERSION 0.2 » | Supprimée | `AppShell.tsx` |
 | Données de démonstration | Vérifiée (base de test uniquement, fictives, marquées) | `seed_demo_history`, `test_demo_history.py` |
 | Heatmaps de positionnement | N/A | Coordonnées de tracking absentes |
 | Audit automatisé des dépendances Python | Manquante | `pip-audit` non installé ; versions relevées manuellement |
+| Intégrité de la base principale `footperf_ai` | Vérifiée : aucune modification pendant l'étape 14 | Instantanés `docs/tests/phase14/p14_main_before.json` (29/12, 10:54) et `p14_main_after.json` : nombres de lignes identiques, révision Alembic `0004_staff_space` inchangée ; `db_tools integrity` : 27 clés étrangères validées, 0 ligne orpheline |
+
+**Synthèse.**
+- **Exigences vérifiables** : toutes sont « Vérifiée », sauf l'audit automatisé des dépendances Python (« Manquante ») et les heatmaps de positionnement (« N/A »).
+- **Non vérifiables faute de source** : la liste exacte des 12 modules, et celle des neuf dashboards et des cinq dashboards MVP. Leur conformité au cahier des charges original n'a pas été vérifiée.
+- **Validées à titre expérimental** : les quatre modules IA. Les pondérations de l'IPG restent provisoires, à valider par un staff réel.

@@ -110,6 +110,7 @@ function PerformanceContent({ data }: { data: Performance }) {
         </SectionCard>
         <SectionCard title="Tendances marquantes" icon={<TrendingUp size={16} />} subtitle="Variations de plus de 10 % entre les deux périodes">
           {data.trends.length ? (
+            <div className="table-scroll">
             <table className="data-table compact-table">
               <thead><tr><th>Indicateur</th><th className="number-cell">Récent</th><th className="number-cell">Précédent</th><th>Tendance</th></tr></thead>
               <tbody>
@@ -123,6 +124,7 @@ function PerformanceContent({ data }: { data: Performance }) {
                 ))}
               </tbody>
             </table>
+            </div>
           ) : <p className="muted-note">Aucune variation significative.</p>}
         </SectionCard>
       </div>

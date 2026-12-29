@@ -23,3 +23,6 @@
 .kpi-score-list li em { color: var(--amber-ink); font-style: normal; font-weight: 700; }
 .link-button { padding: 0; border: 0; color: var(--green-ink); background: none; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
+
+/* le tableau defile dans sa carte au lieu d'elargir la page (carte etroite, 1366 px) */
+.ipg-table-scroll { max-width: 100%; min-width: 0; }

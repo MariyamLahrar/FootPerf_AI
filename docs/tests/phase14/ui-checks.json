@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-29",
+  "environnement": "test (API 8001, interface 5174), Edge headless isole",
+  "mesure": "document.documentElement.scrollWidth - largeur de la fenetre (> 0 = debordement horizontal de la page)",
+  "avant_correction": {
+    "player-page-performances-1366 (clair, sombre)": [87, 90],
+    "staff-dashboard-390 (entraineur, preparateur, analyste, medical)": [186, 186, 186, 186]
+  },
+  "causes": [
+    "tableau de l'IPG et tableau des tendances sans conteneur de defilement dans une carte etroite (PlayerPerformancePage)",
+    "grille .dash a colonne implicite elargie par le contenu minimal du bandeau d'accueil STAFF"
+  ],
+  "corrections": [
+    "components/ipg/Ipg.tsx + ipg.css : tableau dans .table-scroll",
+    "pages/player/PlayerPerformancePage.tsx : tableau des tendances dans .table-scroll",
+    "theme.css : .dash { grid-template-columns: minmax(0, 1fr) }"
+  ],
+  "apres_correction": {
+    "1366x768 clair et sombre, 6 tableaux de bord + pages Performances": "aucun debordement (-15 / -10 / 0)",
+    "390x844 et 820x1180 sombre, 6 tableaux de bord": "aucun debordement (-10 sur les 12 captures)"
+  },
+  "controle_visuel_sombre": "noms des joueurs, axes, legendes, etiquettes orange et rouges lisibles (captures docs/captures/phase14) ; bloc 'Analyse IA de l'effectif' sans fond de carte (cosmetique, non corrige)"
+}

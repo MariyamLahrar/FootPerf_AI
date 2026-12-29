@@ -42,6 +42,9 @@ const themes = themeArg === "both" ? ["light", "dark"] : [themeArg];
 async function shot(name, width, height) {
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await sleep(900);
+  // debordement horizontal de la page (hors conteneurs a defilement volontaire : tableaux, onglets)
+  const overflow = await ev(`document.documentElement.scrollWidth - window.innerWidth`);
+  console.log(JSON.stringify({ overflow_check: name, width, page_overflow_px: overflow }));
   const fullHeight = Math.min(await ev(`Math.max(document.documentElement.scrollHeight, ${height})`), 4200);
   await send("Emulation.setDeviceMetricsOverride", { width, height: fullHeight, deviceScaleFactor: 1, mobile: false });
   await sleep(900);

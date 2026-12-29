@@ -314,6 +314,42 @@ ollama list            # qwen2.5:3b doit apparaître (déjà installé, ne pas r
 Sur ce poste (i5-8350U, 16 Go, sans GPU), une réponse rédigée prend 8 à 40 s, et une réponse par
 règle est immédiate. Documentation : [`docs/coach-assistant.md`](docs/coach-assistant.md).
 
+**Étape 14** (`docs/coach-assistant.md` § 9) :
+- **Compréhension structurée** (`chatbot/understanding.py`) : intentions pondérées, paramètres, questions
+  composées, suivis et clarification.
+- **Périodes réellement appliquées** (`chatbot/periods.py`) : la période demandée et la période couverte sont affichées.
+- **Analyses football déterministes** (`chatbot/analyses.py`) : 33 analyses, 48 outils au total.
+- **Contrôles sémantiques** des réponses.
+- **Validation** :
+  - campagne réelle Qwen sur les six profils : **32/32** ;
+  - isolation des conversations entre comptes et entre onglets : **9/9** scénarios navigateur.
+
+  Résultats : [`docs/tests/phase14/`](docs/tests/phase14/).
+
+## Finalisation (étape 14)
+
+- Matrice de conformité : [`docs/conformite.md`](docs/conformite.md). Le cahier des charges original n'est pas
+  dans le dépôt, donc la conformité à ce document n'a pas été vérifiée.
+- Guide utilisateur : [`docs/guide-utilisateur.md`](docs/guide-utilisateur.md).
+- Guide de démonstration pour le jury : [`docs/guide-demo-jury.md`](docs/guide-demo-jury.md).
+- Historique de saison fictif, **base de test uniquement** (refus sur toute autre base, idempotent) :
+
+  ```powershell
+  cd backend
+  $env:FOOTPERF_ENV_FILE = ".env.test"
+  ..\.venv\Scripts\python.exe -m app.cli.seed_demo_history
+  ```
+
+  Il produit au moins 10 matchs et 900 minutes par joueur, des séances avec GPS et RPE, et des situations de
+  vigilance variées. Ces données ne servent à aucune évaluation des modèles d'IA.
+- ADMIN :
+  - pages « Prédictions IA » et « Alertes », et cloche de notifications ;
+  - aucune donnée de bien-être individuelle, seulement des comptages anonymes.
+- Interface :
+  - thèmes ECharts clair et sombre ;
+  - mention « VERSION 0.2 » retirée ;
+  - priorités en français.
+
 ## Sauvegardes et sécurité des données
 
 Git ne sauvegarde **pas** les données PostgreSQL. Procédures complètes, protections et limites :
@@ -357,6 +393,18 @@ dans `backend/.env.test.demo`).
   terrain, import GPS, dossier médical), formulaires, persistance ; vérifie que toutes les requêtes du navigateur visent l’API
   de test.
 - Frontend : depuis `frontend/`, `npm run build`.
+- **État au 29/12/2026 (fin de l'étape 14)** :
+  - backend : **165 tests, 0 échec** (468 s) ;
+  - ML : 39 tests (`ml/.venv/Scripts/python.exe -m pytest ml/tests -q`) ;
+  - frontend : `tsc --noEmit` et `npm run build` sans erreur ;
+  - Coach Assistant (Qwen réel, six profils) : 32/32 ;
+  - isolation navigateur : 9/9 ;
+  - débordement horizontal : aucun sur les 6 tableaux de bord, en 1366, 820 et 390 px.
+
+  Détails : [`docs/tests/phase14/`](docs/tests/phase14/).
+- Captures et mesure du débordement horizontal (une ligne `overflow_check` par capture) :
+  `node scripts\ui_screenshots.mjs <dossier> both`. Variables : `SIZES=small|responsive`, `ONLY=player,coach`,
+  `PAGES=performances`.
 
 `run-tests.ps1` prend un instantané en lecture seule de la base principale avant et après les
 tests et échoue si une ligne a disparu.

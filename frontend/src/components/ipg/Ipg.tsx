@@ -55,6 +55,7 @@ export function IpgSummary({ ipg, compact = false }: { ipg: Ipg; compact?: boole
       </div>
       <p className="ipg-message">{ipg.message}</p>
       {!compact && ipg.contributions.length > 0 && (
+        <div className="table-scroll ipg-table-scroll">
         <table className="data-table compact-table ipg-table">
           <thead><tr><th>Dimension</th><th className="number-cell">Score</th><th className="number-cell">Poids</th><th className="number-cell">Poids effectif</th><th className="number-cell">Contribution</th></tr></thead>
           <tbody>
@@ -69,6 +70,7 @@ export function IpgSummary({ ipg, compact = false }: { ipg: Ipg; compact?: boole
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {ipg.missing.length > 0 && (
         <p className="muted-note">

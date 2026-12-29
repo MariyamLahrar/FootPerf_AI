@@ -345,13 +345,23 @@ Tests réussis à ce point : suite backend complète 160/160 (avant les derniers
 `test_assistant_engine` (12), `test_ai`, `test_demo_history` réussis après correctifs ; ML 39/39 ; `tsc --noEmit` propre ;
 9/9 scénarios d'isolation navigateur. Base principale non touchée pendant l'étape 14 (aucune commande d'écriture).
 
-Reste à faire :
-- 14.8 : relancer la suite backend complète une fois (correctifs `periods`, `understanding`, `analyses` depuis le dernier passage complet) ;
-  `npm run build` ; captures mode sombre et responsive (`node scripts/ui_screenshots.mjs <dossier> both`) et contrôle visuel
-  (nom du joueur sur les cartes STAFF, texte orange, contraste) ; contrôle de la base principale après intervention
-  (`app.cli.db_tools snapshot` puis `compare` avec l'instantané `p14_main_before.json` copié dans `docs/tests/phase14/`, puis `integrity`).
-- 14.9 : section « Étape 14 » de `docs/coach-assistant.md` (§ 9 : compréhension, périodes, analyses, campagne 6 profils) ;
-  mise à jour README (guides, `seed_demo_history`, nombre de tests) ; captures étape 14 dans `docs/captures/` ; rapport final.
+### Clôture de l'étape 14 (29/12/2026, soir)
+
+| Sous-phase | Résultat |
+|---|---|
+| 14.8 Suite backend complète | **165 tests, 0 échec, 0 erreur** (468 s, base `footperf_ai_test`) |
+| 14.8 Frontend | `tsc --noEmit` et `npm run build` sans erreur. Avertissement : bundle principal ≈ 1,1 Mo (ECharts), découpage non fait |
+| 14.8 Mode sombre et responsive | Captures des six tableaux de bord : 1366 px en clair et sombre, 390 et 820 px en sombre. Deux débordements horizontaux trouvés par mesure et corrigés : tableaux de la page Performances du joueur (87–90 px), grille du tableau de bord STAFF en mobile (186 px). Après correction, aucun débordement (`docs/tests/phase14/ui-checks.json`) |
+| 14.8 Base principale | Instantané après intervention identique à l'instantané initial : mêmes nombres de lignes, Alembic `0004_staff_space`. Intégrité : 27 clés étrangères, 0 orpheline. Aucune commande d'écriture pendant l'étape 14 |
+| 14.9 Documentation | `docs/coach-assistant.md` § 9, README (étape 14, tests), `docs/conformite.md` § 2 (statut final), guides utilisateur et jury, captures `docs/captures/phase14/`, résultats `docs/tests/phase14/` |
+
+**Reste ouvert** (limites connues, non bloquantes) :
+- `pip-audit` absent : l'audit des dépendances Python n'est pas automatisé.
+- Le contrôle des réponses de Qwen ne vérifie pas toutes les affirmations non chiffrées.
+- Bundle frontend non découpé.
+- Bloc « Analyse IA de l'effectif » sans fond de carte (cosmétique).
+- Conformité au cahier des charges original non vérifiée (document absent).
+- Branche non poussée, en attente d'autorisation.
 
 ## Journal
 
