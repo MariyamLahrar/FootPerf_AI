@@ -15,7 +15,7 @@ from app.models.sport import (
     AttendanceStatus, Intensity, Match, MatchPlayerStat, MatchStatus, Player, TrainingAttendance, TrainingSession,
     TrainingStatus, TrainingType,
 )
-from app.permissions.scopes import ADMIN_CAPABILITIES, PROFILE_CAPABILITIES, StaffProfile
+from app.permissions.scopes import ADMIN_AGGREGATE_CAPABILITIES, PROFILE_CAPABILITIES, StaffProfile
 from tests.test_staff_space import staff_world  # noqa: F401  (fixture reutilisee)
 
 SECRET = "SECRET-COMMENTAIRE-CONFIDENTIEL"
@@ -143,8 +143,9 @@ def test_insufficient_history_and_uncovered_positions(api, ai_world):
     with api.session_factory() as db:
         mate = db.get(Player, ai_world["ids"]["mate"])
         keeper = db.get(Player, ai_world["ids"]["keeper"])
-        mate_out = service.player_insights(db, mate, ADMIN_CAPABILITIES)["modules"]
-        keeper_out = service.player_insights(db, keeper, ADMIN_CAPABILITIES)["modules"]
+        # tous les modules (capacites des agregats ADMIN) : test des statuts, pas des permissions
+        mate_out = service.player_insights(db, mate, ADMIN_AGGREGATE_CAPABILITIES)["modules"]
+        keeper_out = service.player_insights(db, keeper, ADMIN_AGGREGATE_CAPABILITIES)["modules"]
     assert mate_out["profile"]["status"] == "insufficient_history" and mate_out["profile"]["data"].get("profile") is None
     assert mate_out["performance"]["status"] == "insufficient_history" and "prediction" not in mate_out["performance"]["data"]
     assert mate_out["fatigue"]["status"] == "no_wellness_today" and mate_out["fatigue"]["data"].get("score") is None
@@ -159,7 +160,7 @@ EXPECTED = {
     "physical": {"performance", "profile", "vigilance", "fatigue"},
     "analyst": {"performance", "profile"},
     "medical": {"vigilance", "fatigue"},
-    "admin": {"performance", "profile", "vigilance", "fatigue"},
+    "admin": {"performance", "profile"},  # bien-etre individuel refuse a l'ADMIN (matrice documentee)
 }
 
 
@@ -187,6 +188,9 @@ def test_modules_by_profile_and_confidentiality(api, ai_world, who):
         assert "sommeil" not in text.lower() and "fatigue" not in set(body["modules"]) and "wellness" not in text
     if who == "medical":
         assert "prediction" not in text and "ipg" not in text
+    if who == "admin":  # ni douleurs, ni fatigue, ni sommeil declares, meme dans les recommandations
+        lowered = text.lower()
+        assert "douleur" not in lowered and "sommeil" not in lowered and "soreness" not in lowered and "questionnaire" not in lowered
 
 
 def test_scope_isolation_and_role_checks(api, ai_world):

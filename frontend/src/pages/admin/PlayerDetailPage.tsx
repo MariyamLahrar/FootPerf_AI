@@ -265,7 +265,7 @@ function AdminPlayerAi({ playerId }: { playerId: string }) {
       <div className="section-heading">
         <div>
           <h2>Analyse IA</h2>
-          <p>Profil de jeu, écarts de fatigue, vigilance, estimation expérimentale et recommandations (aucune donnée médicale).</p>
+          <p>Profil de jeu et estimation expérimentale de performance. Vigilance, écarts de fatigue et bien-être individuels sont réservés au staff habilité (aucune donnée médicale ni de bien-être).</p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)}>
           {open ? "Masquer" : "Afficher l’analyse IA"}

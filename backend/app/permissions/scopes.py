@@ -92,10 +92,15 @@ PROFILE_LABELS: dict[StaffProfile, str] = {
     StaffProfile.MEDICAL: "Staff médical",
 }
 
-# Capacites de l'ADMIN : tout, sauf le detail medical et les commentaires confidentiels.
+# Capacites de l'ADMIN sur les donnees INDIVIDUELLES : tout, sauf le detail medical, les commentaires confidentiels
+# et les questionnaires de bien-etre (douleurs, fatigue, sommeil, stress), conformement a la matrice documentee
+# (docs/staff-permissions.md : bien-etre ADMIN ✗). Refus par defaut : aucune source n'autorise cet acces.
 ADMIN_CAPABILITIES = frozenset(
-    set(Capability) - {Capability.VIEW_MEDICAL, Capability.EDIT_MEDICAL, Capability.VIEW_WELLNESS_COMMENTS}
+    set(Capability) - {Capability.VIEW_MEDICAL, Capability.EDIT_MEDICAL, Capability.VIEW_WELLNESS_COMMENTS, Capability.VIEW_WELLNESS}
 )
+# Uniquement pour des AGREGATS anonymes a l'echelle de la plateforme (comptages par niveau, sans nom ni equipe) :
+# jamais pour une reponse portant sur un joueur.
+ADMIN_AGGREGATE_CAPABILITIES = frozenset(ADMIN_CAPABILITIES | {Capability.VIEW_WELLNESS})
 
 
 def staff_profile_of(db: Session, user: User) -> StaffMember | None:

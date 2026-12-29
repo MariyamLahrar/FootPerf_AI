@@ -202,7 +202,8 @@ def test_admin_ipg_endpoints_and_role_isolation(api, staff_world):  # noqa: F811
     ranking = api.get("/api/performance/ipg", headers=h["admin"])
     assert ranking.status_code == 200 and len(ranking.json()["players"]) == 4
     detail = api.get(f"/api/performance/players/{ids['me']}", headers=h["admin"]).json()
-    assert {d["key"]: d["status"] for d in detail["dimensions"]}["wellbeing"] != "restricted"
+    # bien-etre individuel refusé à l'ADMIN (docs/staff-permissions.md) : dimension masquee, IPG renormalise
+    assert {d["key"]: d["status"] for d in detail["dimensions"]}["wellbeing"] == "restricted"
     assert api.get("/api/performance/ipg/methodology", headers=h["admin"]).json()["provisional_weights"] is True
     for role in ("coach", "player"):
         assert api.get("/api/performance/ipg", headers=h[role]).status_code == 403

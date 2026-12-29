@@ -72,6 +72,10 @@ le code divergent.
   « Raison médicale », « En reprise », dates d'indisponibilité et de retour prévu.
 - Chaque consultation ou modification d'un dossier est tracée dans `medical_access_logs`
   (consultable par le profil médical).
+- L'ADMIN n'a pas accès aux questionnaires de bien-être individuels (douleurs, sommeil, fatigue),
+  ni par l'API, ni par les modules IA (vigilance et écarts de fatigue exclus de
+  `ADMIN_CAPABILITIES`), ni par le Coach Assistant. Il ne reçoit que des **comptages anonymes**
+  (`ADMIN_AGGREGATE_CAPABILITIES`, utilisé uniquement par `ai.tools.admin_overview`).
 - Aucun export ni aucune notification ne contient de détail médical.
 - Aucun diagnostic n'est généré automatiquement ; les décisions de retour sont saisies par le
   personnel habilité (champ « décidé par » obligatoire).

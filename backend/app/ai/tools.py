@@ -18,7 +18,7 @@ from app.ai import recommendations, runtime, service
 from app.core.errors import AppError
 from app.models.sport import Player, RecordStatus
 from app.models.user import User
-from app.permissions.scopes import ADMIN_CAPABILITIES, Capability
+from app.permissions.scopes import ADMIN_AGGREGATE_CAPABILITIES, ADMIN_CAPABILITIES, Capability
 from app.permissions.staff_context import StaffContext
 from app.services import player_space
 
@@ -100,7 +100,8 @@ def admin_overview(db: Session) -> dict:
     profiles, fatigue_levels, vigilance_levels = Counter(), Counter(), Counter()
     statuses: dict[str, Counter] = {m: Counter() for m in ("profile", "fatigue", "vigilance")}
     for player in players:
-        mods = service.player_insights(db, player, ADMIN_CAPABILITIES, computed_at, only=SUMMARY_MODULES)["modules"]
+        # agregats anonymes : seuls les comptages sortent de cette boucle (aucun nom, aucune equipe)
+        mods = service.player_insights(db, player, ADMIN_AGGREGATE_CAPABILITIES, computed_at, only=SUMMARY_MODULES)["modules"]
         for name, module in mods.items():
             statuses[name][module["status"]] += 1
         if mods["profile"]["available"]:
