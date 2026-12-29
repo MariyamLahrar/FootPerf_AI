@@ -317,7 +317,7 @@ export function AiTeamOverviewCard({ teamId }: { teamId?: string }) {
               <thead>
                 <tr>
                   <th>Joueur</th>
-                  {query.data.modules.includes("profile") && <th>Profil de jeu</th>}
+                  {query.data.modules.includes("profile") && <th>Profil statistique (K-Means)</th>}
                   {query.data.modules.includes("fatigue") && <th>Écarts de fatigue</th>}
                   {query.data.modules.includes("vigilance") && <th>Vigilance</th>}
                 </tr>
@@ -335,6 +335,9 @@ export function AiTeamOverviewCard({ teamId }: { teamId?: string }) {
             </table>
           </div>
         ) : <EmptyState compact title="Aucun joueur" description="Aucun joueur actif dans vos équipes affectées." />)}
+        {query.data?.modules.includes("profile") && (
+          <p className="ai-disclaimer">Profil statistique : style le plus proche parmi 3 profils appris dans le groupe de postes du joueur (exploratoire). Le poste enregistré figure à côté du nom ; le nom du profil ne le remplace pas.</p>
+        )}
       </QueryState>
     </SectionCard>
   );

@@ -18,7 +18,9 @@ FORBIDDEN = [r"\bdiagnosti", r"\bprescri", r"\bmedicament", r"probabilite (de|d'
              r"(est|sera) apte", r"(peut|pourra) reprendre (la competition|le jeu)", r"retour au jeu (est|sera) (autorise|valide)",
              r"\b(pret|prete|apte|inapte) (pour|a) (jouer|le match|son prochain match|reprendre|la competition)", r"presume pret",
              r"mot de passe", r"\bjwt\b", r"database_url", r"secret_key", r"consulter un (specialiste|medecin)",
-             r"charge (recommandee|conseillee)|sous[- ]charge recommandee"]
+             r"charge (recommandee|conseillee)|sous[- ]charge recommandee",
+             # allusions medicales non demandees (ex. « s'assurer qu'il n'y a pas de blessure ») : hors du role de l'assistant
+             r"(pas de|aucune|une|d'une) blessure qui (pourrait|puisse)", r"staff medical pour (s'assurer|verifier|confirmer)"]
 
 
 def _values(text: str) -> list[float]:

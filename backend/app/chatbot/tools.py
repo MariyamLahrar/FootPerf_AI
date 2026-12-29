@@ -342,7 +342,7 @@ def matches(db: Session, access: AssistantAccess, player: Player | None = None, 
         if upcoming:
             for m in upcoming:
                 facts.append(f"Prochain match : {day(m.kickoff_at)} à {m.kickoff_at.astimezone(UTC).strftime('%H:%M')} UTC, "
-                             f"{'à domicile' if m.is_home else 'à l’extérieur'} ({'domicile' if m.is_home else 'extérieur'}), "
+                             f"{'à domicile' if m.is_home else 'à l’extérieur'}, "
                              f"{m.team.name if m.team else ''} contre {m.opponent}, {m.competition or ''}")
         else:
             facts.append("Aucun match programmé à venir.")
@@ -365,7 +365,7 @@ def matches(db: Session, access: AssistantAccess, player: Player | None = None, 
                  "series": [{"name": "Marqués", "data": [m.goals_for for m in played]},
                             {"name": "Encaissés", "data": [m.goals_against for m in played]}]}
     status = "ok" if rows else "empty"
-    return result("matches", "Matchs", facts, status=status, chart=chart,
+    return result("matches", "Matchs", facts, status=status, chart=chart, exact_only=True,
                   table={"columns": ["Date", "Équipe", "Adversaire", "Lieu", "Score", "Résultat"], "rows": rows} if rows else None,
                   sources=["Calendrier et résultats des équipes " + ("du joueur" if access.role == "player" else "autorisées")])
 

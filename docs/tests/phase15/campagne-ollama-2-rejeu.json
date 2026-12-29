@@ -1,0 +1,249 @@
+[
+ {
+  "profile": "coach",
+  "q": "Quels sont les prochains matchs ?",
+  "kind": "tool",
+  "tool": "matches",
+  "mode": "structured",
+  "replaced": false,
+  "answer": "**Matchs** (données au 29/12/2026) :\n- Prochain match : 31/12/2026 à 18:00 UTC, à l’extérieur (extérieur), FootPerf Démo Seniors contre Racing Oasis (fictif), Championnat régional (fictif)",
+  "guard": null,
+  "t": 0.0,
+  "results": [
+   {
+    "tool": "matches",
+    "title": "Matchs",
+    "status": "ok",
+    "notes": [],
+    "table": {
+     "columns": [
+      "Date",
+      "Équipe",
+      "Adversaire",
+      "Lieu",
+      "Score",
+      "Résultat"
+     ],
+     "rows": [
+      [
+       "31/12/2026",
+       "FootPerf Démo Seniors",
+       "Racing Oasis (fictif)",
+       "extérieur",
+       "—",
+       "à jouer"
+      ]
+     ]
+    },
+    "chart": null,
+    "sources": [
+     "Calendrier et résultats des équipes autorisées"
+    ],
+    "as_of": "29/12/2026",
+    "subject": null
+   }
+  ]
+ },
+ {
+  "profile": "coach",
+  "q": "Quels sont les points forts de Nabil Amrani ?",
+  "kind": "tool",
+  "tool": "strengths",
+  "mode": "llm",
+  "replaced": false,
+  "answer": "Nabil Amrani possède de la vitesse maximale avec une vitesse de 33,5 km/h, ce qui est au centile 100. Il est également très présent aux entraînements et ponctuel, avec des taux de 100 %.",
+  "guard": {
+   "ok": true,
+   "unsupported_numbers": [],
+   "forbidden": [],
+   "semantic": []
+  },
+  "t": 14.5,
+  "results": [
+   {
+    "tool": "strengths",
+    "title": "Points forts et axes de progression",
+    "status": "ok",
+    "notes": [
+     "Centiles calculés par rapport à des référentiels externes (expérimental) ; ce ne sont pas des notes."
+    ],
+    "table": {
+     "columns": [
+      "Indicateur",
+      "Dimension",
+      "Centile (référentiel du poste)"
+     ],
+     "rows": [
+      [
+       "Vitesse maximale",
+       "Physique",
+       100
+      ],
+      [
+       "Présence aux entraînements",
+       "Discipline",
+       100
+      ],
+      [
+       "Ponctualité",
+       "Discipline",
+       100
+      ],
+      [
+       "Part des minutes possibles",
+       "Tactique",
+       97
+      ],
+      [
+       "Matchs sans carton",
+       "Discipline",
+       93
+      ],
+      [
+       "Sprints moyens par séance",
+       "Physique",
+       86
+      ],
+      [
+       "Tirs par 90 min",
+       "Technique",
+       80
+      ],
+      [
+       "Distance moyenne par séance",
+       "Physique",
+       77
+      ],
+      [
+       "Passes tentées par 90 min",
+       "Technique",
+       71
+      ],
+      [
+       "Dribbles tentés par 90 min",
+       "Technique",
+       71
+      ]
+     ]
+    },
+    "chart": null,
+    "sources": [
+     "Méthodologie IPG (référentiels par poste)"
+    ],
+    "as_of": "29/12/2026",
+    "subject": "Nabil Amrani"
+   }
+  ]
+ },
+ {
+  "profile": "coach",
+  "q": "Et sa charge ?",
+  "kind": "tool",
+  "tool": "training",
+  "mode": "structured",
+  "replaced": false,
+  "answer": "**Charge d'entraînement** (données au 29/12/2026) :\n- Joueur : Nabil Amrani\n- Charge aiguë (7 jours) : 375 UA\n- Charge chronique (moyenne hebdomadaire sur 28 jours) : 900 UA par semaine\n- ACWR (Acute:Chronic Workload Ratio, charge aiguë / charge chronique) 0,42, sous 0,8 : charge récente inférieure à l'habitude (sous-charge)\n- monotonie sur 7 jours 0,41, inférieure ou égale au seuil de 2 : pas de monotonie élevée\n- Séances sur la période (28 jours) : 7\n- Distance totale : 35,9 km\n- RPE moyen : 5,6 sur 10 (effort perçu ; FootPerf ne définit pas de RPE anormal)\n_sRPE = RPE × minutes de la séance (RPE officiel du staff, sinon votre RPE déclaré). Charge aiguë = total des 7 derniers jours ; charge chronique = moyenne hebdomadaire sur 28 jours._",
+  "guard": null,
+  "t": 0.1,
+  "results": [
+   {
+    "tool": "training",
+    "title": "Charge d'entraînement",
+    "status": "ok",
+    "notes": [
+     "sRPE = RPE × minutes de la séance (RPE officiel du staff, sinon votre RPE déclaré).",
+     "Charge aiguë = total des 7 derniers jours ; charge chronique = moyenne hebdomadaire sur 28 jours."
+    ],
+    "table": {
+     "columns": [
+      "Indicateur",
+      "Valeur",
+      "Lecture"
+     ],
+     "rows": [
+      [
+       "Charge aiguë (7 j, UA)",
+       375,
+       "somme des sRPE des 7 derniers jours"
+      ],
+      [
+       "Charge chronique (UA / semaine)",
+       900,
+       "moyenne hebdomadaire sur 28 jours"
+      ],
+      [
+       "ACWR",
+       0.42,
+       "sous-charge"
+      ],
+      [
+       "Monotonie (7 j)",
+       0.41,
+       "non élevée (≤ 2)"
+      ],
+      [
+       "Séances",
+       7,
+       "28 derniers jours"
+      ]
+     ]
+    },
+    "chart": null,
+    "sources": [
+     "Séances, présences et RPE"
+    ],
+    "as_of": "29/12/2026",
+    "subject": "Nabil Amrani"
+   }
+  ]
+ },
+ {
+  "profile": "coach",
+  "q": "Comment puis-je améliorer cet indicateur ?",
+  "kind": "tool",
+  "tool": "improve",
+  "mode": "llm",
+  "replaced": false,
+  "answer": "Pour améliorer la précision des passes de Nabil Amrani, nous pourrions concentrer nos efforts sur les exercices de conservation de passe et de prise d'information avant la réception. Nous devrions également travailler avec le staff pour construire des pistes générales de progression basées sur ces exercices.",
+  "guard": {
+   "ok": true,
+   "unsupported_numbers": [],
+   "forbidden": [],
+   "semantic": []
+  },
+  "t": 13.8,
+  "results": [
+   {
+    "tool": "improve",
+    "title": "Pistes de progression",
+    "status": "ok",
+    "notes": [
+     "Pistes générales à construire avec le staff : ni prescription, ni programme individualisé, ni avis médical."
+    ],
+    "table": {
+     "columns": [
+      "Dimension",
+      "Indicateur",
+      "Centile",
+      "Piste à discuter avec le staff"
+     ],
+     "rows": [
+      [
+       "Technique",
+       "Précision des passes",
+       62,
+       "travail de passe sous pression et de prise d'information avant la réception (exercices de conservation)"
+      ]
+     ]
+    },
+    "chart": null,
+    "sources": [
+     "Méthodologie IPG",
+     "Questionnaires et charge (si autorisés)"
+    ],
+    "as_of": "29/12/2026",
+    "subject": "Nabil Amrani"
+   }
+  ]
+ }
+]

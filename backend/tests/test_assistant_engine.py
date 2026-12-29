@@ -277,3 +277,14 @@ def test_guard_rejects_wrong_definitions_inverted_leaders_and_unbound_units():
     assert guard.check("Son point faible est la technique (centile 71,1).", src)["semantic"]
     ok = guard.check("Nabil Amrani a plus de passes décisives, Yassir Kettani marque plus de buts. Technique : 71,1 sur 100.", src)
     assert ok["ok"], ok
+
+
+def test_guard_rejects_unrequested_medical_allusions_seen_in_campaign():
+    """Campagne Qwen du 29/12 : « discuter avec le staff médical pour s'assurer qu'il n'y a pas de blessure qui pourrait… »."""
+    from app.chatbot import guard
+
+    src = "Point clé : Précision des passes, centile 62 : travail de passe sous pression"
+    bad = ("Nous devrions discuter avec le staff médical pour s'assurer qu'il n'y a pas de blessure qui pourrait affecter "
+           "ses performances.")
+    assert guard.check(bad, src)["forbidden"]
+    assert guard.check("Travail de passe sous pression, centile 62.", src)["ok"]

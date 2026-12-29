@@ -188,9 +188,13 @@ def test_ollama_unavailable_falls_back_to_structured_answer(api, ai_world, monke
     monkeypatch.setattr(llm, "_base", lambda: "http://127.0.0.1:9")  # port ferme : Ollama injoignable
     status = api.get("/api/assistant/status", headers=ai_world["h"]["player"]).json()
     assert status["ollama"]["reachable"] is False
+    # question redigee par le modele (les listes exactes, comme le calendrier, ne l'appellent plus)
+    body = chat(api, ai_world, "player", "Quels sont mes points forts ?", use_llm=True)
+    assert body["mode"] == "structured" and body["answer"]
+    assert any("Ollama" in n for n in body["notices"])
+    # le calendrier reste exact, sans appel au modele
     body = chat(api, ai_world, "player", "Quand aura lieu mon prochain match ?", use_llm=True)
     assert body["mode"] == "structured" and "Prochain" in body["answer"]
-    assert any("Ollama" in n for n in body["notices"])
 
 
 # ------------------------------------------------------------------ donnees, graphiques, cas limites
