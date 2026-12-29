@@ -2,7 +2,6 @@ import { useEffect, useState, type FocusEvent, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
-  Bell,
   ChevronDown,
   ChevronRight,
   CircleUserRound,
@@ -23,6 +22,7 @@ import { useAuth } from "../auth/AuthContext";
 import { PageErrorBoundary } from "./ErrorBoundary";
 import { PlayerNotificationBell } from "./player/NotificationBell";
 import { StaffNotificationBell } from "./staff/StaffNotificationBell";
+import { AdminNotificationBell } from "./admin/AdminNotificationBell";
 import { CoachAssistant } from "./shell/CoachAssistant";
 import { CommandPalette } from "./shell/CommandPalette";
 import { SystemStatus, systemState, useSystemHealth } from "./shell/SystemStatus";
@@ -188,7 +188,6 @@ export function AppShell() {
             <span className={`online-indicator status-${state.tone}`} />
             <span>{state.label}</span>
           </div>
-          <div className="sidebar-version">FOOTPERF AI <span>·</span> VERSION 0.2</div>
         </div>
       </aside>
       {tooltip && (
@@ -268,26 +267,14 @@ export function AppShell() {
                 onClose={() => setNotificationsOpen(false)}
               />
             ) : (
-              <div className="popover-anchor">
-                <button
-                  className={`icon-button notification-button${notificationsOpen ? " is-open" : ""}`}
-                  aria-label="Notifications"
-                  aria-expanded={notificationsOpen}
-                  onClick={() => {
-                    setNotificationsOpen((value) => !value);
-                    setProfileOpen(false);
-                  }}
-                >
-                  <Bell size={19} />
-                </button>
-                {notificationsOpen && (
-                  <div className="popover notification-popover">
-                    <div className="popover-heading">Notifications</div>
-                    <p>Aucune notification.</p>
-                    <small>Le module d’alertes n’est pas encore disponible dans cette version.</small>
-                  </div>
-                )}
-              </div>
+              <AdminNotificationBell
+                open={notificationsOpen}
+                onToggle={() => {
+                  setNotificationsOpen((value) => !value);
+                  setProfileOpen(false);
+                }}
+                onClose={() => setNotificationsOpen(false)}
+              />
             )}
             <span className="topbar-divider profile-divider" />
             <div className="popover-anchor">

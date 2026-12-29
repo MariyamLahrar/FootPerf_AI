@@ -46,3 +46,12 @@
 .ai-counts ul { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); line-height: 1.7; }
 .ai-counts b { color: var(--text-1); font-variant-numeric: tabular-nums; }
 .ai-dashboard-slot { margin-top: 16px; }
+
+/* Pages ADMIN « Prédictions IA » et « Alertes » */
+.ai-limits-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ai-limits-list li { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.ai-limits-list strong { color: var(--text-1); font-size: 13px; }
+.ai-limits-list span { color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
+.ai-count-list { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ai-count-list li { display: flex; justify-content: space-between; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-2); }
+.ai-count-list strong { color: var(--text-1); font-variant-numeric: tabular-nums; }

@@ -98,9 +98,9 @@ export function PerformancePage() {
     tooltip: { ...tooltipStyle },
     legend: { bottom: 0, textStyle: { color: "#64748B" } },
     radar: {
-      radius: "62%",
+      radius: "58%",
       indicator: RADAR_AXES.map((axis, i) => ({ name: axis.label, max: maxima[i] || 1 })),
-      axisName: { color: "#475569", fontSize: 11 },
+      axisName: { color: "#475569", fontSize: 11, width: 96, overflow: "break" as const },
       splitLine: { lineStyle: { color: "#E2E8F0" } },
       splitArea: { areaStyle: { color: ["#FFFFFF", "#F8FAFC"] } },
     },

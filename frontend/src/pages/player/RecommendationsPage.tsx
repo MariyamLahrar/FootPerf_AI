@@ -11,8 +11,8 @@ import { aiApi } from "../../lib/aiApi";
 import { playerApi, type Recommendation } from "../../lib/playerApi";
 
 const priorityMeta: Record<Recommendation["priority"], { label: string; tone: "red" | "amber" | "blue"; icon: typeof Info }> = {
-  attention: { label: "Attention", tone: "red", icon: AlertTriangle },
-  action: { label: "À faire", tone: "amber", icon: ListChecks },
+  attention: { label: "Priorité haute", tone: "red", icon: AlertTriangle },
+  action: { label: "Action à réaliser", tone: "amber", icon: ListChecks },
   info: { label: "Information", tone: "blue", icon: Info },
 };
 

@@ -96,7 +96,7 @@ function PerformanceCard({ module }: { module: AiModule<PerformanceData> }) {
       <div className="ai-perf">
         <div className="ai-perf-value">
           <strong>{d.prediction?.toFixed(4)}</strong>
-          <span>note PlayeRank estimée · marge ± {d.reference?.test_mae.toFixed(4)}</span>
+          <span>note PlayeRank estimée (échelle propre, ni IPG ni note sur 100) · erreur absolue moyenne du test {d.reference?.test_mae.toFixed(4)}, pas un intervalle de confiance</span>
         </div>
         <p className="ai-perf-band">{d.band_label}</p>
         {d.match && (

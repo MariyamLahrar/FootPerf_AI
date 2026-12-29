@@ -91,8 +91,8 @@ export function radar(dimensions: { label: string; score: number | null; previou
     legend: { bottom: 0, textStyle: { color: "#64748B", fontSize: 11 } },
     radar: {
       indicator: scored.map((d) => ({ name: d.label, max: 100 })),
-      radius: "64%",
-      axisName: { color: "#334155", fontSize: 11 },
+      radius: "58%",
+      axisName: { color: "#334155", fontSize: 11, width: 96, overflow: "break" },
       splitLine: { lineStyle: { color: "#E2E8F0" } },
       splitArea: { areaStyle: { color: ["#F8FAFC", "#FFFFFF"] } },
       axisLine: { lineStyle: { color: "#E2E8F0" } },

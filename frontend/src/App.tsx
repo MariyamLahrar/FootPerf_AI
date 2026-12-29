@@ -29,6 +29,8 @@ const adminRoutes: [string, ReturnType<typeof page>][] = [
   ["entrainements/:id", page(() => import("./pages/admin/TrainingDetailPage"), "TrainingDetailPage")],
   ["performances", page(() => import("./pages/admin/PerformancePage"), "PerformancePage")],
   ["disponibilite", page(() => import("./pages/admin/AvailabilityPage"), "AvailabilityPage")],
+  ["predictions", page(() => import("./pages/admin/AdminAiPages"), "AdminPredictionsPage")],
+  ["alertes", page(() => import("./pages/admin/AdminAiPages"), "AdminAlertsPage")],
   ["rapports", page(() => import("./pages/admin/ReportsPage"), "ReportsPage")],
   ["parametres", page(() => import("./pages/admin/SettingsPage"), "SettingsPage")],
 ];

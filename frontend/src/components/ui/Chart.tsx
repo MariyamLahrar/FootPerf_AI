@@ -36,6 +36,45 @@ echarts.use([
   CanvasRenderer,
 ]);
 
+/**
+ * Themes ECharts : valeurs par defaut pour tout ce que les options ne precisent pas (axes, legendes,
+ * titres, infobulles, radar, etiquettes, camemberts). Sans eux, ECharts garde ses gris clairs et ses
+ * infobulles blanches, illisibles en mode sombre.
+ */
+const axisTheme = (line: string, label: string, split: string) => ({
+  axisLine: { lineStyle: { color: line } },
+  axisTick: { lineStyle: { color: line } },
+  axisLabel: { color: label },
+  splitLine: { lineStyle: { color: [split] } },
+  nameTextStyle: { color: label },
+});
+function themeOf(dark: boolean) {
+  const text = dark ? "#CBD5E1" : "#334155";
+  const muted = dark ? "#A3B1C6" : "#64748B";
+  const line = dark ? "#3B4A63" : "#E2E8F0";
+  const split = dark ? "#1D2840" : "#F1F5F9";
+  const axis = axisTheme(line, muted, split);
+  return {
+    textStyle: { color: text },
+    title: { textStyle: { color: dark ? "#E2E8F0" : "#0F172A" }, subtextStyle: { color: muted } },
+    legend: { textStyle: { color: text }, pageTextStyle: { color: text }, pageIconColor: muted },
+    tooltip: { backgroundColor: "#0B1220", borderColor: dark ? "#2A3650" : "#0B1220", textStyle: { color: "#F8FAFC" } },
+    categoryAxis: axis, valueAxis: axis, timeAxis: axis, logAxis: axis,
+    radar: {
+      axisName: { color: text },
+      axisLine: { lineStyle: { color: line } },
+      splitLine: { lineStyle: { color: line } },
+      splitArea: { areaStyle: { color: dark ? ["rgba(255,255,255,0.02)", "rgba(255,255,255,0.05)"] : ["#FFFFFF", "#F8FAFC"] } },
+    },
+    line: { label: { color: text } },
+    bar: { label: { color: text } },
+    pie: { label: { color: text }, labelLine: { lineStyle: { color: muted } }, itemStyle: { borderColor: dark ? "#111A2E" : "#FFFFFF" } },
+    markLine: { label: { color: text } },
+  };
+}
+echarts.registerTheme("footperf-light", themeOf(false));
+echarts.registerTheme("footperf-dark", themeOf(true));
+
 /** Palette FootPerf : bleu nuit, émeraude, puis teintes complémentaires lisibles. */
 export const CHART_COLORS = ["#10B981", "#0F172A", "#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444", "#14B8A6", "#64748B"];
 
@@ -133,6 +172,7 @@ export const Chart = memo(function Chart({ option, height = 280, exportName, loa
   return (
     <ReactEChartsCore
       echarts={echarts}
+      theme={theme === "dark" ? "footperf-dark" : "footperf-light"}
       option={finalOption}
       style={{ height, width: "100%" }}
       opts={{ renderer: "canvas" }}
