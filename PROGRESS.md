@@ -359,9 +359,31 @@ Tests réussis à ce point : suite backend complète 160/160 (avant les derniers
 - `pip-audit` absent : l'audit des dépendances Python n'est pas automatisé.
 - Le contrôle des réponses de Qwen ne vérifie pas toutes les affirmations non chiffrées.
 - Bundle frontend non découpé.
-- Bloc « Analyse IA de l'effectif » sans fond de carte (cosmétique).
+- ~~Bloc « Analyse IA de l'effectif » sans fond de carte~~ : corrigé à l'étape 15 (marge des cartes de section).
 - Conformité au cahier des charges original non vérifiée (document absent).
 - Branche non poussée, en attente d'autorisation.
+
+## Étape 15 — Corrections finales après les tests manuels (branche `feature/corrections-finales`)
+
+Anomalies relevées par la propriétaire dans les six espaces, corrigées sans reconstruction :
+voir [`docs/corrections-finales-tests-manuels.md`](docs/corrections-finales-tests-manuels.md).
+Aucune migration, aucun réentraînement, aucune commande d'écriture sur `footperf_ai`.
+
+| Groupe | Commit | Contenu |
+|---|---|---|
+| Coach Assistant | `eecdcd7` | Définitions centralisées, comparaisons déterministes sur une période commune, récupération d'un joueur, comparaison d'équipes ADMIN, échéances de retour (médical, dates seulement), un niveau par joueur, bilan ADMIN, 4 modules IA, demandes mixtes, contrôles sémantiques |
+| Tableaux de bord et médical | `cef6f9d` | Filtres de période Analyste, comparaison en unités réelles, infobulles arrondies, portée des KPI ADMIN, libellé démo, échéances dépassées, historique des absences, journal médical |
+| Comptes ADMIN | `33ad1ce` | Sous-rôle STAFF, équipes affectées, lien vers les affectations, modales en mode sombre |
+| IA et Alertes | `426954a` | Page « Intelligence artificielle et aide à la décision », 4 cartes et graphiques, poste réel vs profil K-Means, fiche IA, page Alertes |
+| Assistant (campagne) | `61b2e3d` | Calendrier exact, garde contre les allusions médicales, résultats de la campagne Qwen |
+
+Vérifications :
+- tests ciblés assistant 48/48 et IA 16/16 ;
+- suite backend complète (`footperf_ai_test`) : **174 tests réussis, 0 échec, 0 erreur** ;
+- `tsc --noEmit` et `npm run build` sans erreur ; `npm audit` 0 vulnérabilité ; `pip-audit` absent ;
+- campagne Qwen réelle : 20 questions, routage et refus 20/20, deux défauts de rédaction corrigés puis rejoués ;
+- historique Git : anciens identifiants de `conftest.py` différents des 22 secrets actuels ;
+- base principale : instantanés avant / après identiques, intégrité 27 clés étrangères, 0 orpheline.
 
 ## Journal
 

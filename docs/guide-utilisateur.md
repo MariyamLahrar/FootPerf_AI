@@ -22,8 +22,8 @@ requête (403).
 | Matchs, Entraînements | Calendrier, scores, statistiques, présences |
 | Performances | IPG et sept dimensions par joueur et par équipe |
 | Disponibilité | Synthèse des indisponibilités (sans détail médical) |
-| Prédictions IA | État des quatre modules et résultats autorisés par joueur, avec leurs limites |
-| Alertes | Points d'attention, comptages anonymes de vigilance et d'écarts de fatigue |
+| Intelligence artificielle | Les quatre modules (objectif, état réel, résultats agrégés, limites) et la fiche IA d'un joueur. Le « profil statistique » K-Means est affiché à côté du poste enregistré : il ne le remplace pas |
+| Alertes | Points d'attention classés « à traiter » / « pour information », comptages anonymes de vigilance et d'écarts de fatigue, heure de dernière actualisation |
 | Utilisateurs | Comptes, rôles, réinitialisation du mot de passe |
 | Rapports | Exports CSV et PDF |
 

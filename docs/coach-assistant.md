@@ -461,3 +461,44 @@ Les temps sont mesurés côté client, sur l'i5-8350U sans GPU, avec le modèle 
   hors des intentions connues obtient une clarification ou la réponse « hors périmètre ».
 - **Interprétation de « mois précédent ».** Après une comparaison de deux périodes, c'est une convention (mois
   calendaire précédent) ; la période réellement analysée est affichée.
+
+## 10. Étape 15 — corrections après les tests manuels
+
+Détail complet : [`corrections-finales-tests-manuels.md`](corrections-finales-tests-manuels.md) § 1.
+
+**Définitions centralisées** (`app/chatbot/definitions.py`) : ACWR (Acute:Chronic Workload Ratio), monotonie,
+sRPE, RPE, contrainte, bien-être, échelles des questionnaires, z-score, écart de fatigue, IPG, MAE, PlayeRank.
+Les lectures n'utilisent que les seuils implémentés :
+- ACWR : moins de 0,8 / 0,8 à 1,3 / 1,3 à 1,5 / au-delà de 1,5 ;
+- monotonie élevée au-delà de 2 ;
+- fatigue, stress, courbatures « élevés » à partir de 4 sur 5 ;
+- sommeil court sous 6 h ;
+- écart de bien-être à partir de z ≤ −1.
+
+**Nouvelles fonctions**
+| Fonction | Profils | Contenu |
+|---|---|---|
+| `compare_teams` | ADMIN, staff (équipes affectées) | Résultats d'équipes sur une période commune ; statistiques seulement avec `VIEW_PERFORMANCE` |
+| `player_recovery` | staff avec bien-être | Un seul joueur : moyennes de la période, dernier questionnaire, z-score, charge si autorisée, module ML 4 |
+| `return_dates` | staff ayant déjà l'accès médical dans l'application | Dates prévisionnelles (dépassées, à venir, absentes), jamais d'aptitude ; consultation journalisée |
+| `definition` | tous | Définition seule, sans données |
+
+**Réponses exactes** (sans rédaction du modèle) : comparaisons de joueurs et d'équipes, charge individuelle,
+récupération d'un joueur, échéances de retour, joueurs à suivre (un niveau global par joueur), bilan ADMIN, modules
+IA, calendrier des matchs. Qwen rédige encore les questions ouvertes (points forts, pistes, synthèses), sous contrôle.
+
+**Contrôle des réponses** (`guard.py`), nouveaux contrôles :
+- définition de l'ACWR erronée, monotonie dite « élevée » sous le seuil, probabilité introduite ;
+- joueur cité comme meneur d'un indicateur qu'il ne mène pas ;
+- couples nombre + unité (%, UA, km/h, km, h, min, « sur 100 / 25 / 10 / 5 ») et rangs centiles absents des sources ;
+- formulations : « consulter un spécialiste / médecin », « charge recommandée », allusions à une blessure non
+  demandées.
+
+**Demandes mixtes** : la partie autorisée est servie, la partie interdite est refusée avec son motif.
+
+**Campagne Qwen réelle** (29/12/2026, base de test) : 20 questions, dont les 16 imposées. Routage et refus : 20/20.
+Aucune formulation interdite. Deux défauts de réponses rédigées ont été corrigés, puis les questions ont été rejouées :
+- calendrier : réponse rendue exacte ;
+- allusion à une blessure : désormais refusée par le contrôle.
+
+Fichiers : `docs/tests/phase15/campagne-ollama-1.json` et `campagne-ollama-2-rejeu.json`.

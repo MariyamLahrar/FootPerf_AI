@@ -68,7 +68,7 @@ sous-phase qui traite le point ; le statut final est donné au § 2.
 | ML2 vigilance | Vérifiée, aucune probabilité | `test_ai.py` |
 | ML3 profilage | Vérifiée sur la base de démonstration (≥ 900 min par joueur) ; distance ≠ probabilité | `seed_demo_history`, `test_ai.py` |
 | ML4 écarts de fatigue | Vérifiée (expérimental) ; écart ≠ diagnostic | `test_ai.py` |
-| Page ADMIN « Prédictions IA » | Vérifiée | Route `/admin/predictions` |
+| Page ADMIN « Intelligence artificielle et aide à la décision » (ex-« Prédictions IA ») | Vérifiée après les tests manuels : quatre modules, état réel, graphiques agrégés anonymes, poste réel distinct du profil K-Means | Route `/admin/predictions` ; `docs/corrections-finales-tests-manuels.md` § 5 |
 | Coach Assistant (compréhension, périodes, analyses, suivi) | Vérifiée (voir `docs/coach-assistant.md` § 9) | `test_assistant_engine.py` ; campagne Qwen réelle, six profils : 32/32 (`docs/tests/phase14/campaign-results-2.json`) |
 | Confidentialité des conversations | Vérifiée (bug critique corrigé) | 9 scénarios navigateur (changement de compte, 4 profils STAFF, déconnexion pendant la génération, rechargement, jeton expiré, plusieurs onglets) |
 | Permissions et sécurité (ADMIN sans bien-être individuel) | Vérifiée | `test_ai.py`, `test_kpi_ipg.py`, audit 14.7 |
@@ -79,6 +79,18 @@ sous-phase qui traite le point ; le statut final est donné au § 2.
 | Heatmaps de positionnement | N/A | Coordonnées de tracking absentes |
 | Audit automatisé des dépendances Python | Manquante | `pip-audit` non installé ; versions relevées manuellement |
 | Intégrité de la base principale `footperf_ai` | Vérifiée : aucune modification pendant l'étape 14 | Instantanés `docs/tests/phase14/p14_main_before.json` (29/12, 10:54) et `p14_main_after.json` : nombres de lignes identiques, révision Alembic `0004_staff_space` inchangée ; `db_tools integrity` : 27 clés étrangères validées, 0 ligne orpheline |
+
+### Corrections finales après les tests manuels (étape 15)
+
+| Exigence | Statut | Preuve |
+|---|---|---|
+| Cohérence texte / tableau / graphique du Coach Assistant, période visible | Vérifiée | `test_assistant_engine.py` (8 nouveaux tests) ; campagne Qwen réelle 20/20 routages et refus (`docs/tests/phase15/`) |
+| Définitions et seuils (ACWR, monotonie, échelles) | Vérifiée | `chatbot/definitions.py`, `test_load_readings_use_documented_thresholds` |
+| Permissions inchangées (échéances de retour : staff médical, dates seulement) | Vérifiée | `test_return_dates_are_readable_by_medical_staff_only` |
+| Filtres de période Analyste, unités des comparaisons, portée des KPI ADMIN | Vérifiée | captures `docs/tests/phase15/`, `test_staff_space.py` |
+| Échéances médicales dépassées, historique des absences | Vérifiée | `services/medical.py` (`overdue_days`), captures |
+| Sous-rôle STAFF et équipes dans les comptes ADMIN | Vérifiée | `test_admin_accounts_show_staff_sub_role_and_teams` |
+| Base principale inchangée | Vérifiée | `docs/tests/phase15/p15_main_before.json` / `p15_main_after.json` : aucune différence ; intégrité 27 clés, 0 orpheline |
 
 **Synthèse.**
 - **Exigences vérifiables** : toutes sont « Vérifiée », sauf l'audit automatisé des dépendances Python (« Manquante ») et les heatmaps de positionnement (« N/A »).

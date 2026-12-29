@@ -1,0 +1,27 @@
+{
+  "database": "footperf_ai",
+  "taken_at": "2026-12-29T22:54:12+00:00",
+  "alembic_version": "0004_staff_space",
+  "table_counts": {
+    "activity_logs": 18,
+    "alembic_version": 1,
+    "injuries": 3,
+    "injury_updates": 6,
+    "match_player_stats": 81,
+    "matches": 10,
+    "medical_access_logs": 7,
+    "notifications": 91,
+    "player_absences": 6,
+    "player_goals": 11,
+    "player_rpe_reports": 9,
+    "players": 25,
+    "refresh_tokens": 81,
+    "staff_members": 4,
+    "staff_team_assignments": 7,
+    "teams": 4,
+    "training_attendance": 176,
+    "training_sessions": 20,
+    "users": 7,
+    "wellness_entries": 677
+  }
+}

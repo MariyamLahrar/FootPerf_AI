@@ -120,8 +120,8 @@ Le frontend lit l’URL de l’API dans `frontend/.env` (`VITE_API_URL=http://12
 | Rapports | `/admin/rapports` | CSV joueurs, équipes, statistiques de matchs ; PDF par équipe |
 | Paramètres | `/admin/parametres` | Profil, changement de mot de passe, déconnexion de tous les appareils |
 
-Prédictions IA et Alertes sont marquées « Bientôt » et affichent « Non disponible dans cette
-version » : aucun résultat d’IA ni prédiction fictive n’est présenté.
+| Intelligence artificielle | `/admin/predictions` | Quatre modules IA (objectif, état réel, résultats agrégés anonymes, limites), graphiques, fiche IA d’un joueur sans donnée de bien-être |
+| Alertes | `/admin/alertes` | Points d’attention par niveau, comptages IA anonymes, date de dernière actualisation |
 
 ### Espace PLAYER (complet)
 
@@ -343,12 +343,28 @@ règle est immédiate. Documentation : [`docs/coach-assistant.md`](docs/coach-as
   Il produit au moins 10 matchs et 900 minutes par joueur, des séances avec GPS et RPE, et des situations de
   vigilance variées. Ces données ne servent à aucune évaluation des modèles d'IA.
 - ADMIN :
-  - pages « Prédictions IA » et « Alertes », et cloche de notifications ;
+  - pages « Intelligence artificielle » (ex-« Prédictions IA ») et « Alertes », et cloche de notifications ;
   - aucune donnée de bien-être individuelle, seulement des comptages anonymes.
 - Interface :
   - thèmes ECharts clair et sombre ;
   - mention « VERSION 0.2 » retirée ;
   - priorités en français.
+
+## Corrections finales après les tests manuels (étape 15)
+
+Branche `feature/corrections-finales`. Détail des anomalies, causes, fichiers et preuves :
+[`docs/corrections-finales-tests-manuels.md`](docs/corrections-finales-tests-manuels.md).
+
+- Coach Assistant : définitions centralisées (`chatbot/definitions.py`), seuils implémentés uniquement, période
+  toujours affichée, comparaisons de joueurs et d'équipes déterministes sur une période commune, analyse de
+  récupération d'un seul joueur, échéances de retour pour le staff médical (dates seulement), un niveau global
+  par joueur dans les alertes, réponses partielles pour les demandes mixtes.
+- Tableaux de bord : filtres de période effectifs (Analyste), unités réelles dans les comparaisons, portée
+  filtrée ou globale des KPI ADMIN, libellé « Données de démonstration » en test.
+- Suivi médical : échéances dépassées en jours, historique des absences typé, journal lisible.
+- Comptes ADMIN : sous-rôle STAFF et équipes affectées, lien vers la gestion des affectations.
+- IA : page « Intelligence artificielle et aide à la décision », poste réel affiché à côté du profil K-Means.
+- Aucune migration, aucun réentraînement, base principale inchangée.
 
 ## Sauvegardes et sécurité des données
 

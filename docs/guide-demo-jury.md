@@ -47,11 +47,15 @@ projeter à l'écran.
 
 ### ADMIN (3 min)
 1. **Tableau de bord** : comptes, équipes, matchs, points d'attention.
-2. **Prédictions IA** : état des quatre modules, et limites affichées :
-   - erreur absolue moyenne ≠ intervalle de confiance ;
-   - aucune probabilité de blessure.
-3. **Alertes** : comptages **anonymes** de vigilance et de fatigue. Montrer que l'ADMIN ne voit
-   aucune donnée de bien-être individuelle.
+2. **Intelligence artificielle** : les quatre cartes (objectif, état réel, résultats, limites) et les
+   graphiques agrégés. Points à montrer :
+   - erreur absolue moyenne ≠ intervalle de confiance ; PlayeRank n'est ni l'IPG ni une note sur 100 ;
+   - aucune probabilité de blessure ;
+   - fiche IA d'un défenseur central (ex. Reda Ouazzani) : poste enregistré « Défenseur central » et profil
+     statistique le plus proche « Latéral offensif » parmi les défenseurs — un style, pas un poste.
+3. **Alertes** : niveaux séparés, heure de dernière actualisation, comptages **anonymes** de vigilance
+   et de fatigue. Montrer que l'ADMIN ne voit aucune donnée de bien-être individuelle.
+   Coach Assistant : « Compare les résultats des équipes Seniors et U19 durant le mois de décembre 2026 ».
 4. **Cloche de notifications** : elle renvoie vers les alertes.
 5. **Rapports** : export CSV et PDF.
 6. Coach Assistant :
