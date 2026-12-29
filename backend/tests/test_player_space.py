@@ -190,6 +190,44 @@ def test_rpe_report_rules_and_srpe(world, api):
     assert listing["summary"]["attendance_rate"] == 50.0
 
 
+def test_rpe_flow_updates_pending_count_load_and_recommendations(world, api):
+    """Parcours « Renseigner » : seance en attente -> saisie -> compteur, charge et rappels recalcules."""
+    headers, ids = world["headers"], world["ids"]
+
+    def pending_reminders():
+        rules = api.get("/api/player/me/recommendations", headers=headers).json()["items"]
+        ai = api.get("/api/ai/me", headers=headers).json()["recommendations"]
+        return ([r["id"] for r in rules if r["id"] == "rpe-pending"]
+                + [r["id"] for r in ai["rules"] if r["id"] == "rpe-pending"])
+
+    before = api.get("/api/player/me/trainings", headers=headers).json()
+    target = next(i for i in before["items"] if i["id"] == ids["past"])
+    assert before["summary"]["pending_rpe"] == 1 and target["can_report_rpe"] and target["self_report"] is None
+    assert target["load"] is None and pending_reminders()
+    assert api.put(f"/api/player/me/trainings/{ids['past']}/rpe", json={"rpe": 0}, headers=headers).status_code == 422
+    assert api.put(f"/api/player/me/trainings/{ids['past']}/rpe", json={"rpe": 7.5}, headers=headers).status_code == 422
+    # un autre joueur ne peut ni voir ni renseigner cette seance
+    assert api.put(f"/api/player/me/trainings/{ids['past']}/rpe", json={"rpe": 5}, headers=world["other"]).status_code == 404
+    assert api.put(f"/api/player/me/trainings/{ids['past']}/rpe", json={"rpe": 8}, headers=headers).status_code == 200
+    after = api.get("/api/player/me/trainings", headers=headers).json()
+    target = next(i for i in after["items"] if i["id"] == ids["past"])
+    assert after["summary"]["pending_rpe"] == 0 and target["load"] == 8 * 60 and target["load_source"] == "self"
+    assert pending_reminders() == []
+
+
+def test_future_dated_wellness_row_is_never_counted(world, api):
+    """Aucune voie d'ecriture ne permet une date future ; une telle ligne ne compterait pas comme questionnaire du jour."""
+    with api.session_factory() as db:
+        db.add(WellnessEntry(player_id=world["ids"]["me"], entry_date=date.today() + timedelta(days=2), sleep_hours=8,
+                             sleep_quality=5, fatigue=1, stress=1, mood=5, soreness=1, motivation=5))
+        db.commit()
+    overview = api.get("/api/player/me/wellness", headers=world["headers"]).json()
+    assert overview["today_entry"] is None and overview["completed_days"] == 0
+    assert api.get("/api/player/me/dashboard", headers=world["headers"]).json()["wellness_today"] is False
+    rules = api.get("/api/player/me/recommendations", headers=world["headers"]).json()["items"]
+    assert any(r["id"] == "wellness-today" for r in rules)
+
+
 # ------------------------------------------------------------------ bien-etre et recuperation
 def test_wellness_daily_upsert_validation_and_isolation(world, api):
     headers = world["headers"]

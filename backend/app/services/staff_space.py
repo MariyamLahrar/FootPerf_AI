@@ -241,7 +241,8 @@ def wellness_by_player(db: Session, player_ids: Iterable[UUID], since: date) -> 
     if not ids:
         return result
     for entry in db.scalars(
-        select(WellnessEntry).where(WellnessEntry.player_id.in_(ids), WellnessEntry.entry_date >= since).order_by(WellnessEntry.entry_date)
+        select(WellnessEntry).where(WellnessEntry.player_id.in_(ids), WellnessEntry.entry_date >= since,
+                                   WellnessEntry.entry_date <= date.today()).order_by(WellnessEntry.entry_date)
     ):
         result[entry.player_id].append(entry)
     return result

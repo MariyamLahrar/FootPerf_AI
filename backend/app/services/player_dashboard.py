@@ -14,7 +14,8 @@ from app.services.sport import match_read
 
 def _activities(db: Session, player: Player, lines: list[dict]) -> list[dict]:
     events = []
-    for entry in db.scalars(select(WellnessEntry).where(WellnessEntry.player_id == player.id).order_by(WellnessEntry.entry_date.desc()).limit(4)):
+    for entry in db.scalars(select(WellnessEntry).where(WellnessEntry.player_id == player.id, WellnessEntry.entry_date <= date.today())
+                              .order_by(WellnessEntry.entry_date.desc()).limit(4)):
         events.append({"kind": "wellness", "date": entry.updated_at,
                        "title": f"Questionnaire de bien-être · {wellness.wellness_score(entry)}/25",
                        "detail": f"Réponse du {entry.entry_date:%d/%m}", "link": "/player/bien-etre"})
@@ -43,7 +44,8 @@ def dashboard(db: Session, player: Player, user: User) -> dict:
     training = player_space.trainings(db, player, date_from=today - timedelta(days=120), date_to=today + timedelta(days=30))
     perf = player_space.performance(db, player)
     entries = list(db.scalars(
-        select(WellnessEntry).where(WellnessEntry.player_id == player.id, WellnessEntry.entry_date > today - timedelta(days=30))
+        select(WellnessEntry).where(WellnessEntry.player_id == player.id, WellnessEntry.entry_date > today - timedelta(days=30),
+                                   WellnessEntry.entry_date <= today)
         .order_by(WellnessEntry.entry_date)
     ))
     latest = entries[-1] if entries else None

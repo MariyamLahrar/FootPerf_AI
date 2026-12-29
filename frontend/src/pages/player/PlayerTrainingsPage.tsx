@@ -55,6 +55,17 @@ function TrainingsContent({ data }: { data: PlayerTrainings }) {
   const [reporting, setReporting] = useState<TrainingItem | null>(null);
   const s = data.summary;
   const physical = data.items.filter((i) => i.attendance && i.attendance.distance_km !== null);
+  // seances dont le RPE peut encore etre saisi (meme regle que le serveur), la plus ancienne d'abord :
+  // c'est elle dont la fenetre de saisie de 7 jours se ferme en premier
+  const pending = history.filter((i) => i.can_report_rpe && !i.self_report).reverse();
+  const openPending = () => {
+    setScope("history");
+    setView("list");
+    if (pending[0]) {
+      setReporting(pending[0]);
+      window.setTimeout(() => document.getElementById(`session-${pending[0].id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+    }
+  };
 
   const marks = useMemo(() => {
     const result: Record<string, CalendarMark[]> = {};
@@ -71,7 +82,7 @@ function TrainingsContent({ data }: { data: PlayerTrainings }) {
         <div className="player-banner">
           <ClipboardCheck size={18} />
           <span><strong>{s.pending_rpe} séance(s) en attente de votre RPE.</strong> Indiquez l’effort ressenti pour calculer votre charge.</span>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => { setScope("history"); setView("list"); }}>Renseigner</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openPending} disabled={!pending.length}>Renseigner</button>
         </div>
       )}
       <div className="kpi-grid">
@@ -136,7 +147,7 @@ function TrainingsContent({ data }: { data: PlayerTrainings }) {
 function SessionCard({ item, onReport }: { item: TrainingItem; onReport: () => void }) {
   const a = item.attendance;
   return (
-    <li className={`session-card type-${item.type}`}>
+    <li id={`session-${item.id}`} className={`session-card type-${item.type}`}>
       <div className="session-head">
         <div>
           <strong>{trainingTypeLabels[item.type]}</strong>
@@ -190,7 +201,9 @@ function RpeModal({ item, onClose }: { item: TrainingItem; onClose: () => void }
   const mutation = useMutation({
     mutationFn: () => playerApi.reportRpe(item.id, { rpe, comment: comment.trim() || null }),
     onSuccess: () => {
+      // charge, ACWR, tableau de bord, notifications et recommandations (regles et modules IA) recalcules
       void queryClient.invalidateQueries({ queryKey: ["player"] });
+      void queryClient.invalidateQueries({ queryKey: ["ai"] });
       toast.success("RPE enregistré. Votre charge a été mise à jour.");
       onClose();
     },

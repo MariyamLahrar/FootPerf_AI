@@ -473,7 +473,8 @@ def report_rpe(db: Session, player: Player, session_id: UUID, rpe: int, comment:
 
 # ======================================================================= bien-etre
 def _wellness_entries(db: Session, player: Player, since: date | None = None) -> list[WellnessEntry]:
-    statement = select(WellnessEntry).where(WellnessEntry.player_id == player.id)
+    # jamais de questionnaire date dans le futur (aucune voie d'ecriture ne le permet ; borne de securite)
+    statement = select(WellnessEntry).where(WellnessEntry.player_id == player.id, WellnessEntry.entry_date <= date.today())
     if since:
         statement = statement.where(WellnessEntry.entry_date >= since)
     return list(db.scalars(statement.order_by(WellnessEntry.entry_date)))
