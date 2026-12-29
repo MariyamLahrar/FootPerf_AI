@@ -20,15 +20,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.chatbot import guard, llm, router, tools
+from app.chatbot import guard, llm, router, tools, understanding
 from app.chatbot.access import AssistantAccess
 from app.core.errors import AppError
-from app.models.sport import Player, RecordStatus
+from app.models.sport import Player, RecordStatus, Team
 
 logger = logging.getLogger("footperf.assistant")
 
 MAX_MESSAGE = 500
-MAX_HISTORY = 4
+MAX_HISTORY = 6  # questions precedentes (routage seulement, jamais transmises au modele)
 MAX_FACTS_CHARS = 1500
 
 SUGGESTIONS = {
@@ -148,30 +148,57 @@ def _names_someone(message: str) -> bool:
     return any(w not in {"IA", "IPG", "ACWR", "RPE", "Compare", "Explique", "Montre"} for w in words)
 
 
+def _teams(db: Session, access: AssistantAccess) -> list[tuple]:
+    if access.role != "staff" or not access.team_ids:
+        return []
+    return [(t.id, t.name) for t in db.scalars(select(Team).where(Team.id.in_(list(access.team_ids))).order_by(Team.name))]
+
+
+def _run(db: Session, access: AssistantAccess, tool_name: str, players: list[Player], args: dict) -> dict:
+    try:
+        res = tools.run(db, access, tool_name, players=players, **args)
+    except AppError as error:
+        res = tools.refuse(tool_name, "Ce joueur ou cette équipe ne fait pas partie de votre périmètre." if error.status_code == 403 else error.message)
+    except Exception:  # jamais de resultat de repli invente : erreur expliquee
+        logger.exception("Coach Assistant : fonction %s en erreur", tool_name)
+        res = tools.refuse(tool_name, "Calcul impossible pour le moment (erreur enregistrée). Aucune donnée n'a été inventée : réessayez plus tard.")
+    periods = args.get("periods") or []
+    if periods and res["status"] == "ok" and tool_name not in understanding.PERIOD_AWARE:
+        # jamais de fenetre par defaut silencieuse : on signale que la periode demandee n'est pas appliquee
+        res["facts"].insert(0, f"Point clé : période demandée « {periods[0].label} » non applicable à cette analyse, "
+                               "qui utilise sa fenêtre habituelle indiquée ci-dessous")
+    return res
+
+
 def prepare(db: Session, access: AssistantAccess, message: str, history: list[str] | None = None,
             allow_llm_routing: bool = True) -> dict:
-    """Plan et execution des fonctions metier (aucune generation de texte ici)."""
+    """Comprehension, puis execution des fonctions metier (aucune generation de texte ici)."""
     message = (message or "").strip()
     if not message:
         raise AppError(422, "empty_message", "La question est vide.")
     if len(message) > MAX_MESSAGE:
         raise AppError(422, "message_too_long", f"Question limitée à {MAX_MESSAGE} caractères.")
     previous = _clean_history(history)
-    candidates = tools.players_in_scope(db, access)
-    plan = router.plan(message, access.role, candidates if access.role == "staff" else [], _others(db, access), previous)
+    candidates = tools.players_in_scope(db, access) if access.role == "staff" else []
+    q = understanding.understand(message, access.role, candidates=candidates, others=_others(db, access),
+                                 teams=_teams(db, access), previous=previous)
     route = "rules"
-    out: dict[str, Any] = {"kind": plan.kind, "route": route, "tool": plan.tool, "results": [], "answer": None}
-    if plan.kind in FIXED and plan.kind != "unknown":
-        out["answer"] = FIXED[plan.kind]
+    out: dict[str, Any] = {"kind": q.kind, "route": route, "tool": q.tool, "tools": list(q.tools), "results": [], "answer": None,
+                           "followup": q.followup}
+    if q.kind in FIXED and q.kind != "unknown":
+        out["answer"] = FIXED[q.kind]
         return out
-    if plan.kind == "help":
+    if q.kind == "help":
         out["answer"] = "Bonjour ! " + capabilities_text(access) + " Les réponses s'appuient uniquement sur les données autorisées pour votre profil."
         return out
-    if plan.kind == "need_player":
-        reason = tools.forbidden_reason(access, plan.tool)
+    if q.kind == "clarify":
+        out["answer"] = q.message
+        return out
+    if q.kind == "need_player":
+        reason = tools.forbidden_reason(access, q.tool)
         if reason:
             out["answer"] = reason
-        elif plan.tool == "compare":
+        elif q.tool == "compare":
             out["answer"] = "Indiquez deux joueurs de vos équipes affectées (nom et prénom), par exemple « Compare A et B »."
         elif _names_someone(message):
             out["answer"] = ("Je ne trouve pas ce joueur dans vos équipes affectées. Vérifiez le nom et le prénom "
@@ -179,8 +206,8 @@ def prepare(db: Session, access: AssistantAccess, message: str, history: list[st
         else:
             out["answer"] = "Précisez le joueur concerné (nom tel qu'il apparaît dans vos équipes affectées)."
         return out
-    tool_name, args, players = plan.tool, dict(plan.args), plan.players
-    if plan.kind == "unknown":
+    names, args, players = list(q.tools), dict(q.args), q.players
+    if q.kind == "unknown":
         if not allow_llm_routing or not DOMAIN.search(router.normalize(message)):
             out["answer"] = FIXED["unknown"]
             return out
@@ -196,16 +223,16 @@ def prepare(db: Session, access: AssistantAccess, message: str, history: list[st
         if spec.player in ("required", "pair") and access.role == "staff" and not players:
             out.update(answer="Précisez le joueur concerné (nom tel qu'il apparaît dans vos équipes affectées).", route=route, tool=tool_name)
             return out
-    try:
-        res = tools.run(db, access, tool_name, players=players, **args)
-    except AppError as error:
-        res = tools.refuse(tool_name, "Ce joueur ou cette équipe ne fait pas partie de votre périmètre." if error.status_code == 403 else error.message)
-    except Exception:  # jamais de resultat de repli invente : erreur expliquee
-        logger.exception("Coach Assistant : fonction %s en erreur", tool_name)
-        res = tools.refuse(tool_name, "Calcul impossible pour le moment (erreur enregistrée). Aucune donnée n'a été inventée : réessayez plus tard.")
-    out.update(route=route, tool=tool_name, results=[res])
-    if res["status"] in ("forbidden", "empty"):
-        out["answer"] = structured_answer([res])
+        names = [tool_name]
+    results = []
+    for name in names[:2]:
+        if name == "team_performance" and len(args.get("periods") or []) >= 2:  # deux periodes collectives
+            results += [_run(db, access, name, players, {**args, "periods": [p]}) for p in args["periods"][:2]]
+        else:
+            results.append(_run(db, access, name, players, args))
+    out.update(route=route, tool=names[0], tools=names[:2], results=results)
+    if all(r["status"] in ("forbidden", "empty") for r in results):
+        out["answer"] = structured_answer(results)
     return out
 
 
@@ -291,9 +318,9 @@ def respond(db: Session, access: AssistantAccess, message: str, history: list[st
         yield {"type": "done", "answer": structured_answer(results), "mode": "structured", "guard": None, "replaced": bool(chunks),
                "timings": {"prepare_ms": prepare_ms, "total_ms": round((time.monotonic() - started) * 1000)}}
         return
-    answer = "".join(chunks).strip()
+    answer = guard.dedupe_sentences("".join(chunks).strip())
     sources = facts_text(results) + "\n" + message
-    verdict = guard.check(answer, sources)
+    verdict = guard.check(answer, sources, has_chart=any(r.get("chart") for r in results))
     timings = {"prepare_ms": prepare_ms, "first_token_ms": first_token_ms, "total_ms": round((time.monotonic() - started) * 1000)}
     if not verdict["ok"]:
         logger.info("Coach Assistant : réponse remplacée (%s)", verdict)

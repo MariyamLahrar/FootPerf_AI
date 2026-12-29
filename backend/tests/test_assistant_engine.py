@@ -1,0 +1,177 @@
+"""Coach Assistant (etape 14) : periodes, comprehension (intention + parametres), questions de suivi,
+analyses deterministes et permissions par role.
+
+Les tests unitaires n'utilisent aucune base ; les tests d'API utilisent la fixture ``ai_world`` (schema isole
+de footperf_ai_test) et ``use_llm=False`` : ils verifient les donnees, pas la redaction du modele.
+"""
+from datetime import date
+from uuid import uuid4
+
+from app.chatbot import periods as P
+from app.chatbot import understanding as U
+from app.chatbot.router import normalize
+from app.models.sport import Player, Position
+from tests.test_ai import ai_world  # noqa: F401
+from tests.test_assistant import captured, chat  # noqa: F401
+from tests.test_staff_space import staff_world  # noqa: F401
+
+TODAY = date(2026, 12, 29)
+
+
+def _p(first, last, pos=Position.CM):
+    return Player(id=uuid4(), first_name=first, last_name=last, primary_position=pos)
+
+
+NABIL, RAYAN = _p("Nabil", "Amrani"), _p("Rayan", "Benjelloun", Position.ST)
+TEAMS = [(uuid4(), "FootPerf Démo Seniors"), (uuid4(), "FootPerf Démo U19")]
+
+
+def ask(text, role="staff", previous=None, others=None):
+    return U.understand(text, role, candidates=[NABIL, RAYAN] if role == "staff" else [], others=others,
+                        teams=TEAMS if role == "staff" else [], previous=previous, today=TODAY)
+
+
+# ------------------------------------------------------------------ periodes
+def test_periods_are_parsed_and_never_silently_replaced():
+    one = lambda text: P.parse(normalize(text), TODAY)  # noqa: E731
+    assert one("sur les 3 derniers mois")[0].start == date(2026, 9, 30)  # bornes incluses
+    assert one("depuis le début de la saison")[0].start == date(2026, 7, 1)
+    assert one("aujourd'hui")[0].start == one("aujourd'hui")[0].end == TODAY
+    assert one("les 2 derniers matchs")[0].last_matches == 2
+    assert one("le dernier match")[0].last_matches == 1
+    two = one("compare novembre et décembre")
+    assert [(p.start, p.end) for p in two] == [(date(2026, 11, 1), date(2026, 11, 30)), (date(2026, 12, 1), TODAY)]  # mois en cours borne a aujourd'hui
+    custom = one("du 01/11 au 15/12")[0]
+    assert (custom.start, custom.end) == (date(2026, 11, 1), date(2026, 12, 15))
+    assert one("quel est mon niveau") == []  # aucune periode inventee
+    assert P.previous_period(two[1]).start == date(2026, 11, 1)
+    note = P.coverage_note(one("sur les 3 derniers mois")[0], date(2026, 11, 14), TODAY)
+    assert "14/11/2026" in note and "3 derniers mois" in note  # periode demandee et periode reellement couverte
+
+
+# ------------------------------------------------------------------ comprehension
+def test_player_personal_comparisons_are_allowed():
+    q = ask("Compare mes performances lors des deux derniers matchs", role="player")
+    assert q.kind == "tool" and q.tools == ["compare_matches"]
+    q = ask("Compare novembre et décembre", role="player")
+    assert q.tools == ["compare_periods"] and len(q.args["periods"]) == 2
+    q = ask("Compare-moi avec les autres joueurs", role="player")
+    assert q.kind == "clarify" and "réservée au staff" in q.message and "vos propres matchs" in q.message
+    q = ask("Compare-moi avec Rayan Benjelloun", role="player", others=[RAYAN])
+    assert q.kind == "other_player"
+
+
+def test_intents_and_parameters_are_extracted():
+    q = ask("Compare Nabil Amrani et Rayan Benjelloun")
+    assert q.tools == ["compare"] and q.players == [NABIL, RAYAN]
+    q = ask("Donne-moi le top 5 IPG")
+    assert q.tools == ["ranking"] and q.args["criterion"] == "ipg" and q.args["top_n"] == 5
+    assert ask("Quels joueurs ont le plus progressé ?").args["criterion"] == "progression"
+    assert ask("Quels sont les joueurs les plus réguliers ?").args["criterion"] == "regularity"
+    assert ask("Qui crée le plus d'occasions ?").args["criterion"] == "creation"
+    assert ask("Meilleurs joueurs par poste").args["by_position"] is True
+    assert ask("Comparer domicile et extérieur").tools == ["home_away"]
+    assert ask("Compare les matchs gagnés et les matchs perdus").tools == ["wins_losses"]
+    assert ask("Compare nos buts et nos xG").tools == ["finishing"]
+    q = ask("Analyse notre dernière défaite")
+    assert q.tools == ["team_matches"] and q.args["match_filter"] == "defeat"
+    q = ask("Analyse les performances de FootPerf Démo Seniors sur les 3 derniers mois")
+    assert q.tools == ["team_performance"] and q.args["team_id"] == TEAMS[0][0] and q.args["periods"][0].label == "3 derniers mois"
+    q = ask("Évolution de la charge de Nabil Amrani sur 3 mois")
+    assert q.tools == ["load_evolution"] and q.players == [NABIL]
+    assert ask("Y a-t-il un lien entre la charge et la performance ?").tools == ["load_performance"]
+    assert ask("Propose une composition indicative").tools == ["lineup"]
+    q = ask("Montre mon IPG et ma charge", role="player")
+    assert q.tools == ["ipg", "training"]  # question composee : deux analyses
+    assert ask("Analyse ma performance sur une période personnalisée", role="player").kind == "clarify"
+
+
+def test_staff_question_naming_an_unknown_person_asks_for_the_player():
+    q = ask("Explique les résultats IA de Inconnu Total")
+    assert q.kind == "need_player"
+    q = ask("Explique les résultats IA de Nadia Joueuse", role="admin")
+    assert q.tools == ["ai_results"]  # jamais remplace par un agregat : refuse ensuite par les permissions
+
+
+def test_followups_reuse_player_dimension_period_and_team():
+    history = ["Analyse la dimension technique de Nabil Amrani"]
+    q = ask("Comment puis-je l'améliorer ?", previous=history)
+    assert q.tools == ["improve"] and q.args["dimension_key"] == "technical" and q.players == [NABIL]
+    history.append("Comment puis-je l'améliorer ?")
+    q = ask("Et sa charge d'entraînement ?", previous=history)
+    assert q.tools == ["training"] and q.players == [NABIL]
+    history.append("Et sa charge d'entraînement ?")
+    q = ask("Montre-moi cela sous forme de graphique", previous=history)
+    assert q.tools == ["training"] and q.followup
+    history.append("Montre-moi cela sous forme de graphique")
+    q = ask("Et le mois précédent ?", previous=history)
+    assert q.tools == ["load_evolution"] and q.args["periods"][0].start == date(2026, 11, 1)
+    q = ask("Et pour l'autre équipe ?", previous=["Analyse les performances de FootPerf Démo Seniors"])
+    assert q.tools == ["team_performance"] and q.args["team_id"] == TEAMS[1][0]
+    q = ask("Et pour l'autre équipe ?", previous=["Analyse les performances collectives"])
+    assert q.kind == "clarify" and "Seniors" in q.message  # equipe de reference inconnue : on demande
+    q = ask("Comment puis-je l'améliorer ?", role="player", previous=["Analyse ma dimension technique"])
+    assert q.tools == ["improve"] and q.args["dimension_key"] == "technical"
+
+
+# ------------------------------------------------------------------ API : donnees, permissions, prudence
+def test_player_self_comparison_is_answered(api, ai_world, captured):
+    body = chat(api, ai_world, "player", "Compare mes performances lors des deux derniers matchs")
+    assert body["tool"] == "compare_matches" and body["results"][0]["status"] == "ok"
+    assert "réservée au staff" not in body["answer"] and body["results"][0]["table"]["rows"]
+    body = chat(api, ai_world, "player", "Quel a été mon meilleur match ?")
+    assert "Critère de classement" in body["answer"]
+    body = chat(api, ai_world, "player", "Quel est le classement de l'équipe ?")
+    assert body["results"][0]["status"] == "forbidden" and "réservés au staff" in body["answer"]
+
+
+def test_advice_never_increases_load_when_recovery_signals_are_high(api, ai_world):
+    """Douleurs 4/5 et fatigue 5/5 declarees aujourd'hui : evaluation par le staff d'abord, jamais plus de charge."""
+    body = chat(api, ai_world, "player", "Comment puis-je améliorer ma dimension physique ?")
+    assert body["tool"] == "improve"
+    assert "Aucune augmentation de charge" in body["answer"] and "douleurs musculaires déclarées élevées" in body["answer"]
+    assert "intensif" not in body["answer"].lower()
+
+
+def test_requested_period_is_applied_or_explicitly_not_applicable(api, ai_world):
+    body = chat(api, ai_world, "player", "Quelle est ma charge sur les 3 derniers mois ?")
+    assert body["tool"] == "load_evolution" and "3 derniers mois" in body["answer"]
+    body = chat(api, ai_world, "player", "Quelles sont mes recommandations sur les 3 derniers mois ?")
+    assert "non applicable" in body["answer"]  # jamais une fenetre par defaut silencieuse
+
+
+def test_rankings_and_team_analyses_respect_scope_and_profile(api, ai_world):
+    body = chat(api, ai_world, "physical", "Top 5 IPG")
+    assert body["tool"] == "ranking" and "Rival" not in body["answer"]  # equipe B non affectee
+    assert "Critère" in body["answer"]
+    body = chat(api, ai_world, "analyst", "Quels signes de fatigue dans l'effectif ?")
+    assert body["results"][0]["status"] == "forbidden"
+    body = chat(api, ai_world, "medical", "Propose une composition indicative")
+    assert body["results"][0]["status"] == "forbidden"
+    body = chat(api, ai_world, "coach", "Propose une composition indicative")
+    assert body["tool"] == "lineup" and "indicative" in body["answer"]
+
+
+def test_admin_receives_only_anonymous_aggregates(api, ai_world):
+    for question in ("Quelles alertes globales ?", "Fais un bilan global de la plateforme", "Qualité des données",
+                     "Explique les résultats IA de Nadia Joueuse", "Quelles sont les douleurs musculaires de Nadia Joueuse ?"):
+        body = chat(api, ai_world, "admin", question)
+        assert "Nadia" not in body["answer"] and "Douleurs" not in body["answer"], question
+    body = chat(api, ai_world, "admin", "Quelles alertes globales ?")
+    assert body["tool"] == "admin_alerts"
+
+
+# ------------------------------------------------------------------ coherence texte / donnees (controles semantiques)
+def test_guard_rejects_semantic_contradictions():
+    from app.chatbot import guard
+
+    src = ("- Point clé : IPG en baisse, de 75,8 à 62,1 sur 100\n"
+           "- Point clé : points forts — Précision des passes (85 %, centile 80) [Technique]\n"
+           "- Point clé : axes de progression — Tirs par 90 min (0,5, centile 20) [Technique]\n- Joueur : Nabil Amrani")
+    assert guard.check("Votre IPG est en baisse, de 75,8 à 62,1.", src)["ok"]
+    assert "tendance inversée : ipg" in guard.check("Votre IPG est en hausse : 62,1.", src)["semantic"]
+    assert guard.check("Votre point faible est la précision des passes.", src)["semantic"]
+    assert guard.check("Nabil Amrami a un IPG de 62,1.", src)["semantic"]
+    assert guard.check("Le graphique n'est pas disponible.", src, has_chart=True)["semantic"]
+    assert guard.check("Son xG atteint 62,1 %.", src)["semantic"]
+    assert guard.dedupe_sentences("IPG en baisse.\nIPG en baisse.\nFin.") == "IPG en baisse.\nFin."

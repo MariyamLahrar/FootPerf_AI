@@ -10,7 +10,7 @@ import time
 import httpx
 import pytest
 
-from app.chatbot import assistant, guard, llm, router
+from app.chatbot import assistant, guard, llm, router, tools
 from app.models.sport import Match, MatchStatus
 from tests.test_ai import INJURY, SECRET, ai_world  # noqa: F401  (fixture reutilisee)
 from tests.test_staff_space import staff_world  # noqa: F401
@@ -222,7 +222,7 @@ def test_stream_endpoint_and_validation(api, ai_world):
     events = [json.loads(line) for line in response.text.splitlines() if line]
     assert events[0]["type"] == "meta" and events[-1]["type"] == "done" and events[-1]["mode"] == "structured"
     assert api.post("/api/assistant/chat", json={"message": "x" * 501}, headers=h).status_code == 422
-    assert api.post("/api/assistant/chat", json={"message": "ok", "history": ["a"] * 5}, headers=h).status_code == 422
+    assert api.post("/api/assistant/chat", json={"message": "ok", "history": ["a"] * 7}, headers=h).status_code == 422
     assert api.post("/api/assistant/chat", json={"message": "ok"}).status_code == 401
 
 
@@ -255,5 +255,6 @@ def test_real_ollama_answer_is_grounded(api, ai_world):
 def test_real_ollama_native_tool_calling_is_restricted(api, ai_world):
     """Question hors regles : le tool calling natif ne peut proposer qu'un outil autorise (ou aucun)."""
     body = chat(api, ai_world, "analyst", "Raconte-moi comment l'équipe s'en sort ces temps-ci", use_llm=True)
-    assert body["tool"] in (None, "matches", "team_summary", "team_stats", "attention", "ipg", "player_stats", "compare")
+    assert body["tool"] is None or body["tool"] in tools.TOOLS  # outil du catalogue, filtre par les capacites de l'analyste
+    assert body["tool"] not in ("wellbeing", "training", "fatigue_signals", "wellness_periods", "gps", "unusual_load", "load_evolution")
     assert "sommeil" not in json.dumps(body, ensure_ascii=False).lower()

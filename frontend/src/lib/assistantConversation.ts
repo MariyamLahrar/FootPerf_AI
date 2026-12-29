@@ -25,7 +25,7 @@ export interface ChatMessage {
 }
 
 export const MAX_MESSAGES = 30; // historique affiche (limite)
-export const MAX_HISTORY = 4; // echanges precedents envoyes (reprise du joueur, du sujet ou de la periode)
+export const MAX_HISTORY = 6; // echanges precedents envoyes (reprise du joueur, du sujet ou de la periode)
 const CLIENT_TIMEOUT_MS = 180_000;
 
 let messages: ChatMessage[] = [];

@@ -34,7 +34,11 @@
 
 .chat-rich p { margin: 0 0 6px; }
 .chat-rich p:last-child { margin-bottom: 0; }
-.chat-rich ul { margin: 2px 0 6px; padding-left: 18px; }
+.chat-rich ul, .chat-rich ol { margin: 2px 0 6px; padding-left: 18px; }
+.chat-rich .chat-heading { margin-top: 6px; color: var(--text-1); font-weight: 700; }
+.chat-rich em { color: var(--text-2); }
+.chat-rich .chat-table-scroll { margin: 4px 0 8px; }
+.chat-new { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .chat-rich li { margin: 2px 0; }
 .chat-rich strong { color: var(--text-1); }
 .chat-note { color: var(--text-3); font-size: .92em; font-style: italic; }
@@ -67,6 +71,8 @@
 .chat-table th { position: sticky; top: 0; padding: 6px 8px; color: var(--text-3); background: var(--surface-3); font-weight: 650; text-align: left; white-space: nowrap; }
 .chat-table td { min-width: 70px; overflow-wrap: normal; word-break: normal; padding: 5px 8px; border-top: 1px solid var(--line); color: var(--text-2); background: var(--surface); }
 .chat-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+.chat-table tbody tr:nth-child(even) td { background: var(--surface-2, var(--surface)); }
+.chat-table td:first-child { color: var(--text-1); font-weight: 600; }
 .chat-missing { color: var(--text-4); font-style: italic; }
 .chat-limits { display: flex; gap: 5px; align-items: flex-start; margin: 6px 0 0; color: var(--text-3); font-size: 10.5px; line-height: 1.5; }
 .chat-limits svg { flex: 0 0 11px; margin-top: 3px; color: #d97706; }

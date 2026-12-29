@@ -43,6 +43,12 @@ FATIGUE_LABELS = {"habituel": "habituel", "ecart_inhabituel": "écart inhabituel
                   "ecart_favorable": "écart favorable"}
 LOW_GOOD = "(échelle de 1 à 5 : 1 = très faible, 5 = très élevé ; une valeur basse est favorable)"
 HIGH_GOOD = "(plus le score est élevé, meilleur est le bien-être)"
+PRIORITY_LABELS = {"haute": "priorité haute", "moyenne": "priorité moyenne", "info": "information",
+                   "attention": "priorité haute", "action": "action à réaliser"}
+AI_STATUS_LABELS = {"ok": "calculé", "atypical": "calculé (joueur atypique)", "partial": "partiel", "insufficient_history": "historique insuffisant",
+                    "no_upcoming_match": "aucun match à venir", "position_not_covered": "poste non couvert", "position_unknown": "poste inconnu",
+                    "missing_values": "données manquantes", "no_wellness_today": "pas de questionnaire du jour", "no_data": "aucune donnée",
+                    "model_unavailable": "modèle indisponible", "invalid_inputs": "données invalides"}
 LEVEL_LABELS = {"critical": "prioritaire", "attention": "attention", "info": "information"}
 
 
@@ -465,7 +471,9 @@ def ai_results(db: Session, access: AssistantAccess, player: Player, **_: Any) -
                 facts.append(f"Estimation de performance indisponible : {mod['message']}")
         elif name == "profile":
             if mod["available"]:
-                facts.append(f"Profil de jeu : {d['profile']}" + (" (joueur atypique, profil indicatif)" if mod["status"] == "atypical" else ""))
+                facts.append(f"Profil de jeu : {d['profile']}" + (" (joueur atypique, profil indicatif)" if mod["status"] == "atypical" else "")
+                             + " ; profil le plus proche parmi 3 profils de son poste (regroupement expérimental, frontières floues) : "
+                             "la distance au profil n'est pas une probabilité")
             else:
                 facts.append(f"Profil de jeu indisponible : {mod['message']}")
         elif name == "vigilance":
@@ -483,13 +491,14 @@ def ai_results(db: Session, access: AssistantAccess, player: Player, **_: Any) -
                 facts.append(f"Écarts de fatigue et récupération (questionnaire du {day(d['evaluated_date'])}) : "
                              f"{FATIGUE_LABELS.get(d.get('level') or '', d.get('level'))}, score {num(d.get('score'), 2)} "
                              f"(seuils expérimentaux non validés cliniquement : {num((d.get('thresholds') or {}).get('unusual'), 2)} et {num((d.get('thresholds') or {}).get('marked'), 2)})")
+                facts.append("Un écart à l'habitude n'est ni un diagnostic ni une mesure physiologique de la fatigue")
                 for f in d.get("factors") or []:
                     if abs(f.get("z") or 0) >= 2:
                         facts.append(f"Facteur {f['label']} : écart z {num(f.get('z'), 1)} ({f.get('direction')})")
             else:
                 facts.append(f"Écarts de fatigue indisponibles : {mod['message']}")
         rows.append([{"performance": "Estimation de performance", "profile": "Profil de jeu", "vigilance": "Vigilance",
-                      "fatigue": "Écarts de fatigue"}[name], mod["status"], mod["message"]])
+                      "fatigue": "Écarts de fatigue"}[name], AI_STATUS_LABELS.get(mod["status"], mod["status"]), mod["message"]])
     hidden = [m for m in ai_service.MODULES if m not in insights["modules"]]
     notes = ["Modèles expérimentaux : aide à l'échange avec le staff, sans valeur médicale."]
     if hidden and access.role != "player":
@@ -508,11 +517,11 @@ def advice(db: Session, access: AssistantAccess, player: Player, **_: Any) -> di
     facts = [f"Joueur : {name_of(player)}"]
     rows = []
     for item in recs["items"]:
-        facts.append(f"Recommandation ({item['priority']}) : {item['title']}. {item['description']} Déclencheurs : {'; '.join(item['triggers'])}")
-        rows.append([item["priority"], item["title"], "; ".join(item["triggers"])])
+        facts.append(f"Recommandation ({PRIORITY_LABELS.get(item['priority'], item['priority'])}) : {item['title']}. {item['description']} Déclencheurs : {'; '.join(item['triggers'])}")
+        rows.append([PRIORITY_LABELS.get(item["priority"], item["priority"]), item["title"], "; ".join(item["triggers"])])
     for rule in recs["rules"]:
-        facts.append(f"Rappel par règle ({rule['priority']}) : {rule['title']}. {rule.get('message') or ''}")
-        rows.append([rule["priority"], rule["title"], rule.get("rule") or ""])
+        facts.append(f"Rappel par règle ({PRIORITY_LABELS.get(rule['priority'], rule['priority'])}) : {rule['title']}. {rule.get('message') or ''}")
+        rows.append([PRIORITY_LABELS.get(rule["priority"], rule["priority"]), rule["title"], rule.get("rule") or ""])
     if not rows:
         facts.append("Aucune recommandation active : aucun signal ne le justifie pour le moment.")
     return result("recommendations", "Recommandations personnalisées", facts, status="ok" if rows else "empty",
@@ -714,7 +723,11 @@ def forbidden_reason(access: AssistantAccess, name: str) -> str | None:
     if access.role == "admin":
         return "L'assistant ADMIN fournit des agrégats de la plateforme ; consultez la fiche joueur pour le détail autorisé."
     if access.role == "player":
-        return "Cette fonction est réservée au staff."
+        if name == "compare":
+            return ("La comparaison entre deux joueurs est réservée au staff. Je peux comparer vos propres matchs "
+                    "(« Compare mes deux derniers matchs ») ou deux périodes (« Compare novembre et décembre »).")
+        return ("Les analyses collectives, classements et données des autres joueurs sont réservés au staff. "
+                "Je peux analyser vos propres performances, matchs, charge, bien-être et recommandations.")
     return "Votre profil ne permet pas d'accéder à ces données."
 
 
@@ -750,3 +763,6 @@ def run(db: Session, access: AssistantAccess, name: str, *, players: list[Player
 
 
 __all__ = ["TOOLS", "Tool", "allowed_tools", "forbidden_reason", "players_in_scope", "run", "DIMENSIONS", "POSITION_GROUPS"]
+
+# Analyses deterministes de l'etape 14 : elles s'enregistrent dans TOOLS a l'import.
+import app.chatbot.analyses  # noqa: E402,F401

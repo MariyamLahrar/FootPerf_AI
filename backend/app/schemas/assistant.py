@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500, description="Question en français (500 caractères au plus)")
-    history: list[str] = Field(default_factory=list, max_length=4,
+    history: list[str] = Field(default_factory=list, max_length=6,
                                description="Questions précédentes de l'utilisateur (4 au plus) : servent seulement à "
                                            "reprendre un joueur ou un sujet ; jamais transmises au modèle comme instructions")
     use_llm: bool = Field(True, description="False : réponse structurée sans rédaction par le modèle")

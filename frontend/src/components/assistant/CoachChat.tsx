@@ -23,30 +23,71 @@ import "./assistant.css";
 // La conversation (liee a l'identite authentifiee) vit dans lib/assistantConversation.ts.
 // ------------------------------------------------------------------ rendu du texte (sans HTML injecte)
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : <span key={i}>{part}</span>,
-  );
+  // gras **x** et italique *x* / _x_ ; tout le reste est du texte (aucun HTML interprete)
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if ((part.startsWith("*") && part.endsWith("*") && part.length > 2) || (part.startsWith("_") && part.endsWith("_") && part.length > 2))
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    return <span key={i}>{part}</span>;
+  });
 }
+
+const isTableLine = (line: string) => /^\|.*\|$/.test(line);
+const tableCells = (line: string) => line.slice(1, -1).split("|").map((c) => c.trim());
 
 function RichText({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) blocks.push(<ul key={`l${blocks.length}`}>{list.map((item, i) => <li key={i}>{inline(item)}</li>)}</ul>);
-    list = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  let table: string[] = [];
+  const flushList = () => {
+    if (list?.items.length) {
+      const items = list.items.map((item, i) => <li key={i}>{inline(item)}</li>);
+      blocks.push(list.ordered ? <ol key={`o${blocks.length}`}>{items}</ol> : <ul key={`l${blocks.length}`}>{items}</ul>);
+    }
+    list = null;
+  };
+  const flushTable = () => {
+    // tableau Markdown redige par le modele : ligne de separation ignoree, cellules en texte simple
+    const rows = table.filter((l) => !/^\|[\s:|-]+\|$/.test(l)).map(tableCells);
+    if (rows.length) {
+      const [head, ...body] = rows;
+      blocks.push(
+        <div key={`t${blocks.length}`} className="chat-table-scroll">
+          <table className="chat-table">
+            <thead><tr>{head.map((c, j) => <th key={j}>{inline(c)}</th>)}</tr></thead>
+            <tbody>{body.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{inline(c)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>,
+      );
+    }
+    table = [];
   };
   text.split("\n").forEach((raw) => {
     const line = raw.trim();
-    if (/^[-•*]\s+/.test(line)) list.push(line.replace(/^[-•*]\s+/, ""));
-    else if (/^\d+[.)]\s+/.test(line)) list.push(line.replace(/^\d+[.)]\s+/, ""));
-    else {
-      flush();
-      if (!line) return;
-      if (/^_.*_$/.test(line)) blocks.push(<p key={`n${blocks.length}`} className="chat-note">{line.slice(1, -1)}</p>);
-      else blocks.push(<p key={`p${blocks.length}`}>{inline(line.replace(/^#+\s*/, ""))}</p>);
+    if (isTableLine(line)) {
+      flushList();
+      table.push(line);
+      return;
     }
+    flushTable();
+    const bullet = /^[-•*]\s+/.test(line);
+    const numbered = /^\d+[.)]\s+/.test(line);
+    if (bullet || numbered) {
+      if (!list || list.ordered !== numbered) {
+        flushList();
+        list = { ordered: numbered, items: [] };
+      }
+      list.items.push(line.replace(/^([-•*]|\d+[.)])\s+/, ""));
+      return;
+    }
+    flushList();
+    if (!line) return;
+    if (/^_.*_$/.test(line)) blocks.push(<p key={`n${blocks.length}`} className="chat-note">{line.slice(1, -1)}</p>);
+    else if (/^#+\s+/.test(line)) blocks.push(<p key={`h${blocks.length}`} className="chat-heading">{inline(line.replace(/^#+\s*/, ""))}</p>);
+    else blocks.push(<p key={`p${blocks.length}`}>{inline(line)}</p>);
   });
-  flush();
+  flushList();
+  flushTable();
   return <div className="chat-rich">{blocks}</div>;
 }
 
@@ -96,6 +137,9 @@ function ResultBlock({ result, compact }: { result: AssistantResult; compact: bo
         <figure className="chat-chart">
           <figcaption>{result.chart.title}</figcaption>
           <Chart option={option} height={compact ? 170 : 230} empty={!hasValues} emptyLabel="Aucune valeur disponible pour ce graphique." />
+          {hasValues && result.chart.categories.length === 1 && (
+            <p className="chat-note">Un seul point disponible : aucune évolution n'est mesurable sur ce graphique.</p>
+          )}
         </figure>
       )}
       {result.table && result.table.rows.length > 0 && (
@@ -222,8 +266,9 @@ export function CoachChat({ variant, onClose, headerExtra }: { variant: "panel" 
           <StatusPill status={status.data} loading={status.isLoading} />
         </div>
         {headerExtra}
-        <button type="button" className="icon-button" onClick={resetConversation} disabled={!conversation.length} aria-label="Nouvelle conversation" title="Nouvelle conversation">
-          <RotateCcw size={16} />
+        <button type="button" className={compact ? "icon-button" : "btn btn-ghost btn-sm chat-new"} onClick={resetConversation}
+                disabled={!conversation.length} aria-label="Nouvelle conversation" title="Nouvelle conversation">
+          <RotateCcw size={16} />{!compact && <span>Nouvelle conversation</span>}
         </button>
         {onClose && (
           <button type="button" className="icon-button" aria-label="Fermer le Coach Assistant" onClick={onClose}>
