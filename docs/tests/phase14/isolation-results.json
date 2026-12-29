@@ -1,0 +1,87 @@
+[
+  {
+    "name": "player-staff",
+    "ok": true,
+    "detail": {
+      "messages_avant": 2,
+      "messages_apres": 0,
+      "fuite_texte": false
+    }
+  },
+  {
+    "name": "staff-admin",
+    "ok": true,
+    "detail": {
+      "messages_avant": 2,
+      "messages_apres": 0,
+      "fuite_texte": false
+    }
+  },
+  {
+    "name": "admin-player",
+    "ok": true,
+    "detail": {
+      "messages_avant": 2,
+      "messages_apres": 0,
+      "fuite_texte": false
+    }
+  },
+  {
+    "name": "player1-player2",
+    "ok": true,
+    "detail": {
+      "messages_avant": 2,
+      "messages_apres": 0,
+      "fuite_texte": false
+    }
+  },
+  {
+    "name": "staff-profiles",
+    "ok": true,
+    "detail": {
+      "messages_a_l_ouverture": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "logout-during-generation",
+    "ok": true,
+    "detail": {
+      "generation_en_cours": true,
+      "messages_apres_45s": 0,
+      "texte_ipg_dans_le_chat": false
+    }
+  },
+  {
+    "name": "refresh",
+    "ok": true,
+    "detail": {
+      "messages_apres_rechargement": 0,
+      "chemin": "/player"
+    }
+  },
+  {
+    "name": "token-expiry",
+    "ok": true,
+    "detail": {
+      "retour_connexion": true,
+      "messages": 0
+    }
+  },
+  {
+    "name": "multi-tab",
+    "ok": true,
+    "detail": {
+      "onglet2_session_restauree": true,
+      "onglet2_sur_connexion": true,
+      "onglet1_chemin": "/staff",
+      "messages_onglet1_avant": 2,
+      "messages_onglet1_apres": 0,
+      "fuite": false
+    }
+  }
+]

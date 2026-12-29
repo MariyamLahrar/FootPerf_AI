@@ -58,6 +58,7 @@ INTENTS: list[tuple[str, int, str]] = [
     ("team_performance", 5, r"performances? (collectives?|de l'equipe|de mon equipe|d'equipe|de l'effectif)|"
                             r"(analyse|bilan|evolution)\b.*\b(de l'equipe|de mon equipe|de notre equipe|collective|de l'effectif|de mon effectif)"),
     ("team_matches", 4, r"dernier match|derniere (defaite|victoire)|\d+ derniers matchs|cinq derniers matchs"),
+    ("team_matches", 7, r"\b(nos|les|ses|leurs) (defaites|victoires)\b|matchs (perdus|gagnes)"),
     ("home_away", 8, r"domicile|exterieur"),
     ("wins_losses", 8, r"(victoires?|gagne\w*).*(defaites?|perdu\w*)|(defaites?|perdu\w*).*(victoires?|gagne\w*)"),
     ("finishing", 7, r"efficac|finition|realisme|conversion|(buts?|marque).*(\bxg\b|buts attendus)|(\bxg\b|buts attendus).*buts?"),
@@ -71,7 +72,7 @@ INTENTS: list[tuple[str, int, str]] = [
     ("unusual_load", 8, r"charges? (inhabituelles?|anormales?|excessives?|elevees?)|surcharge|sous[- ]charge"),
     ("availability", 5, r"disponib|indisponib|absents?|qui peut jouer"),
     ("fatigue_signals", 7, r"(signes?|signaux|indices?) de fatigue|fatigue (de l'effectif|des joueurs|collective|de l'equipe)"),
-    ("vigilance_limits", 9, r"limites? (du module|de la vigilance|des alertes|du modele)"),
+    ("vigilance_limits", 9, r"limites? (du module|de (la )?vigilance|des alertes|du modele)"),
     ("scientific_limits", 9, r"limites? scientifiques?|limites? (de la plateforme|des modeles|de l'ia)"),
     ("platform_overview", 6, r"bilan (global|de la plateforme)|vue d'ensemble|resume (global|de la plateforme)|etat (global|de la plateforme)"),
     ("positions", 6, r"repartition|par poste"),
@@ -272,6 +273,10 @@ def compose(n: str, role: str, s: Slots, scores: dict[str, int]) -> tuple[str | 
         else:
             tool = "team_matches"
             args["match_filter"] = s.match_filter if re.search(r"derniere (defaite|victoire)", n) else None
+    # « analyse nos defaites » : tous les matchs perdus (ou gagnes) de la periode, saison par defaut
+    if tool == "team_matches" and re.search(r"\b(nos|les|ses|leurs) (defaites|victoires)\b|matchs (perdus|gagnes)", n) \
+            and not re.search(r"derniere (defaite|victoire)", n):
+        args["match_filter"] = "defeats" if re.search(r"defaites|perdus", n) else "wins"
     if tool == "player_stats" and s.periods:
         tool = "period_stats"
     if tool == "training" and has_player and (s.periods or re.search(r"evolu", n)) and not re.search(r"aigue|chronique|acwr", n):
@@ -391,7 +396,8 @@ def understand(message: str, role: str, *, candidates: list[Player], others: lis
             s.dimension = next((p.slots.dimension for p in past if p.slots.dimension), None)
         base_period = next((p.slots.periods for p in past if p.slots.periods), [])
         if re.search(PREVIOUS_PERIOD, n):
-            ref = base_period[0] if base_period else None
+            # deux periodes comparees juste avant : pas de reference unique, ancrage sur la date du jour
+            ref = base_period[0] if len(base_period) == 1 else None
             if re.search(r"\bmois\b", n) and not (ref and ref.label.startswith(tuple(P.MONTH_LABELS.values()))):
                 # « le mois precedent » : mois calendaire precedant le mois en cours (ou la periode citee)
                 anchor = (ref.start if ref and ref.start else today).replace(day=1) - timedelta(days=1)

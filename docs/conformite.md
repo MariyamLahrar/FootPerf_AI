@@ -48,3 +48,32 @@ sous-phase qui traite le point ; le statut final est donné au § 2.
 | Mention « VERSION 0.2 » | Pied de la barre latérale | À supprimer | `AppShell.tsx` | 14.3 C |
 | Données de démonstration | Seed idempotent | Incomplète (au plus 4 matchs par joueur) | `PROGRESS.md` | 14.6 |
 | Heatmaps de positionnement | Coordonnées de tracking absentes | N/A (données indisponibles, limite affichée) | `PROGRESS.md` | — |
+
+## 2. Statut final (30/12/2026, après les corrections de l'étape 14)
+
+| Exigence | Statut final | Preuve |
+|---|---|---|
+| 12 modules fonctionnels | Non vérifiable | Liste absente du dépôt |
+| Trois espaces, six profils | Vérifiée | Tests backend, `smoke_ui`, isolation navigateur (9 scénarios) |
+| Sept dimensions et IPG | Vérifiée (pondérations provisoires) | `test_kpi_ipg.py` |
+| Six dashboards (ADMIN, PLAYER, 4 STAFF) | Vérifiée | Captures étape 5 et étape 14 |
+| Neuf dashboards, cinq dashboards MVP | Non vérifiable | Définition absente du dépôt |
+| Statistiques, matchs, entraînements, GPS | Vérifiée | `test_staff_space`, `test_sport_admin` |
+| RPE « Renseigner » | Vérifiée | `test_rpe_flow_updates_pending_count_load_and_recommendations` |
+| Bien-être (date du jour serveur, doublon = mise à jour, lignes futures ignorées) | Vérifiée | `test_wellness_daily_upsert_validation_and_isolation`, `test_future_dated_wellness_row_is_never_counted` |
+| Suivi médical | Vérifiée | `test_staff_space` |
+| Alertes et notifications ADMIN | Vérifiée (agrégats sans nom) | `AdminAiPages.tsx`, `AdminNotificationBell.tsx`, captures |
+| Exports CSV et PDF | Vérifiée ; PDF sans graphiques (limite) | Tests rapports |
+| ML1 performance (PlayeRank) | Vérifiée (expérimental) ; MAE ≠ intervalle de confiance | `test_ai.py`, libellés corrigés |
+| ML2 vigilance | Vérifiée, aucune probabilité | `test_ai.py` |
+| ML3 profilage | Vérifiée sur la base de démonstration (≥ 900 min par joueur) ; distance ≠ probabilité | `seed_demo_history`, `test_ai.py` |
+| ML4 écarts de fatigue | Vérifiée (expérimental) ; écart ≠ diagnostic | `test_ai.py` |
+| Page ADMIN « Prédictions IA » | Vérifiée | Route `/admin/predictions` |
+| Coach Assistant (compréhension, périodes, analyses, suivi) | Vérifiée (voir `docs/coach-assistant.md` § 9) | `test_assistant_engine.py`, campagne Qwen réelle 6 profils |
+| Confidentialité des conversations | Vérifiée (bug critique corrigé) | 9 scénarios navigateur (changement de compte, 4 profils STAFF, déconnexion pendant la génération, rechargement, jeton expiré, plusieurs onglets) |
+| Permissions et sécurité (ADMIN sans bien-être individuel) | Vérifiée | `test_ai.py`, `test_kpi_ipg.py`, audit 14.7 |
+| Mode sombre et lisibilité | Vérifiée sur captures ; contrôle visuel non exhaustif | Thèmes ECharts `footperf-light` / `footperf-dark`, captures |
+| Mention « VERSION 0.2 » | Supprimée | `AppShell.tsx` |
+| Données de démonstration | Vérifiée (base de test uniquement, fictives, marquées) | `seed_demo_history`, `test_demo_history.py` |
+| Heatmaps de positionnement | N/A | Coordonnées de tracking absentes |
+| Audit automatisé des dépendances Python | Manquante | `pip-audit` non installé ; versions relevées manuellement |

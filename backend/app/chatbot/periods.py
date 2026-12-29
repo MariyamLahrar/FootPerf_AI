@@ -117,7 +117,15 @@ def parse(n: str, today: date | None = None) -> list[Period]:
         else:
             start = _minus_months(today, count) + timedelta(days=1)
         label = {"j": f"{count} derniers jours", "s": f"{count} dernières semaines", "m": f"{count} derniers mois"}[unit[0]]
-        return [Period(start, today, label)]
+        current = Period(start, today, label)
+        # « les 3 derniers mois avec / et les 3 mois precedents » : deux fenetres consecutives de meme duree
+        if re.search(rf"(?:{NUMBER}\s+)?(jours?|semaines?|mois)\s+(precedents?|precedentes?|d'avant)|periode precedente",
+                     n[m.end():]):
+            before = previous_period(current)
+            if before is not None:
+                return [Period(before.start, before.end, f"{count} {unit if unit.endswith(('s', 'x')) or count < 2 else unit + 's'} {'précédentes' if unit.startswith('semaine') else 'précédents'} "
+                               f"(du {before.start:%d/%m/%Y} au {before.end:%d/%m/%Y})"), current]
+        return [current]
     if re.search(r"\b(dernier mois|mois dernier|mois precedent)\b", n):
         first = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
         return [_month_period(first.month, first.year, today)]

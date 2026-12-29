@@ -15,6 +15,7 @@ import {
   setAccessToken,
   signInRequest,
   signOutRequest,
+  TOKEN_KEY,
 } from "../lib/api";
 import { bindConversationOwner, conversationOwner, resetConversation } from "../lib/assistantConversation";
 import type { User } from "../types";
@@ -82,6 +83,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     authChannel.onmessage = () => {
       resetConversation();
       queryClient.clear();
+      // connexion ou deconnexion dans un autre onglet : le jeton de cet onglet n'est plus celui de la session
+      // courante ; au rechargement, la session est restauree par le cookie partage (ou l'onglet revient a la connexion)
+      sessionStorage.removeItem(TOKEN_KEY);
       window.location.reload();
     };
     return () => {

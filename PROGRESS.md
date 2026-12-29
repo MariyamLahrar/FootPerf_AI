@@ -323,7 +323,7 @@ Avant toute intervention : sauvegarde `footperf_ai_20261229_105516.dump` vérifi
 | Sous-phase | Statut |
 |---|---|
 | 14.1 Audit et matrice de conformité | Terminé (matrice initiale) |
-| 14.5 A Isolation des conversations par identité (bug critique) | Corrigé, tests navigateur à faire |
+| 14.5 A Isolation des conversations par identité (bug critique) | Corrigé et vérifié : 9 scénarios navigateur réussis (Edge isolé), voir `docs/tests/phase14/isolation-results.json` ; correctif multi-onglets (jeton de l'onglet abandonné quand un autre onglet se connecte ou se déconnecte) |
 | 14.2 A Bouton « Renseigner » du RPE | Corrigé (ouvre le formulaire de la séance la plus ancienne en attente) ; test du parcours |
 | 14.2 B Questionnaires : lectures bornées à la date du jour | Corrigé ; test d'une ligne datée dans le futur |
 | 14.7 Confidentialité ADMIN (bien-être individuel) | Corrigé : `VIEW_WELLNESS` retiré de l'ADMIN (vigilance, écarts de fatigue, dimension bien-être, assistant) ; seuls des comptages anonymes restent |
@@ -335,6 +335,23 @@ Avant toute intervention : sauvegarde `footperf_ai_20261229_105516.dump` vérifi
 | 14.3 Interface | « VERSION 0.2 » supprimé ; thèmes ECharts clair / sombre (axes, légendes, infobulles, radar) ; tableaux Markdown dans l'assistant ; priorités en français |
 | 14.4 Pages ADMIN | « Prédictions IA », « Alertes » et cloche de notifications ADMIN implémentées (services existants, agrégats sans nom) |
 | 14.6 Démonstration | `app.cli.seed_demo_history` : saison fictive pour la base de test uniquement (refus sur toute autre base) |
+| 14.5 J Campagne Qwen réelle (6 profils, 32 questions) | 1er passage : 27/32 ; 3 défauts de routage corrigés (deux fenêtres « 3 derniers mois / 3 mois précédents », « nos défaites », « limites de vigilance ») + suivi « mois précédent » après comparaison ; test de non-régression ajouté. 2e passage (après correctifs, Qwen réel) : **32/32**, aucune formulation interdite ; réponses rédigées : 20,3 s en moyenne, 37,2 s au maximum ; voir `docs/tests/phase14/campaign-results-2.json` |
+| 14.7 Sécurité | Scan dépôt + historique (aucune valeur affichée) : aucun fichier sensible suivi ; ancien mot de passe de test dans `conftest.py` (07/12), différent des mots de passe actuels, risque faible ; `npm audit` 0 vulnérabilité ; `pip-audit` absent (audit Python non automatisé) |
+| 14.9 Documentation | `docs/guide-demo-jury.md`, `docs/guide-utilisateur.md`, `docs/conformite.md` § 2 (statut final) rédigés |
+
+### Point d'arrêt du 29/12/2026 (reprise)
+
+Tests réussis à ce point : suite backend complète 160/160 (avant les derniers correctifs) ; `test_assistant`,
+`test_assistant_engine` (12), `test_ai`, `test_demo_history` réussis après correctifs ; ML 39/39 ; `tsc --noEmit` propre ;
+9/9 scénarios d'isolation navigateur. Base principale non touchée pendant l'étape 14 (aucune commande d'écriture).
+
+Reste à faire :
+- 14.8 : relancer la suite backend complète une fois (correctifs `periods`, `understanding`, `analyses` depuis le dernier passage complet) ;
+  `npm run build` ; captures mode sombre et responsive (`node scripts/ui_screenshots.mjs <dossier> both`) et contrôle visuel
+  (nom du joueur sur les cartes STAFF, texte orange, contraste) ; contrôle de la base principale après intervention
+  (`app.cli.db_tools snapshot` puis `compare` avec l'instantané `p14_main_before.json` copié dans `docs/tests/phase14/`, puis `integrity`).
+- 14.9 : section « Étape 14 » de `docs/coach-assistant.md` (§ 9 : compréhension, périodes, analyses, campagne 6 profils) ;
+  mise à jour README (guides, `seed_demo_history`, nombre de tests) ; captures étape 14 dans `docs/captures/` ; rapport final.
 
 ## Journal
 

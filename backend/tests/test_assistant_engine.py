@@ -114,6 +114,22 @@ def test_followups_reuse_player_dimension_period_and_team():
     assert q.tools == ["improve"] and q.args["dimension_key"] == "technical"
 
 
+def test_consecutive_windows_defeats_and_limits_found_by_the_real_campaign():
+    # « 3 derniers mois avec les 3 mois precedents » : deux fenetres consecutives (et non les derniers matchs)
+    q = ask("Compare mes 3 derniers mois avec les 3 mois précédents", role="player")
+    assert q.tools == ["compare_periods"]
+    before, current = q.args["periods"]
+    assert (current.start, current.end) == (date(2026, 9, 30), TODAY) and before.end == date(2026, 9, 29)
+    assert before.label.startswith("3 mois précédents")
+    # suivi apres deux periodes : mois calendaire precedent, ancre sur la date du jour
+    q = ask("Et le mois précédent ?", role="player", previous=["Compare mes 3 derniers mois avec les 3 mois précédents"])
+    assert q.tools == ["compare_periods"] and q.args["periods"][0].start == date(2026, 11, 1)
+    q = ask("Analyse nos défaites")
+    assert q.tools == ["team_matches"] and q.args["match_filter"] == "defeats"
+    assert ask("Analyse notre dernière défaite").args["match_filter"] == "defeat"
+    assert ask("Quelles sont les limites de vigilance ?").tools == ["vigilance_limits"]
+
+
 # ------------------------------------------------------------------ API : donnees, permissions, prudence
 def test_player_self_comparison_is_answered(api, ai_world, captured):
     body = chat(api, ai_world, "player", "Compare mes performances lors des deux derniers matchs")

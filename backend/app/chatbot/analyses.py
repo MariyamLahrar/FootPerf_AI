@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.ai import tools as ai_tools
 from app.chatbot.access import AssistantAccess
-from app.chatbot.periods import Period, coverage_note, season_start
+from app.chatbot.periods import Period, coverage_note, previous_period, season_start
 from app.chatbot.tools import (ACWR_LABELS, LOW_GOOD, higher, name_of, num, result, signed, today_label)
 from app.models.sport import (POSITION_GROUPS, Match, MatchPlayerStat, MatchStatus, Player, RecordStatus, Team, TrainingAttendance,
                               TrainingSession, TrainingStatus)
@@ -273,6 +273,9 @@ AGG_ROWS = [("matches", "Matchs joués", ""), ("minutes", "Minutes", ""), ("goal
 def compare_periods(db: Session, access: AssistantAccess, player: Player, periods: list[Period] | None = None, **_: Any) -> dict:
     """Compare deux periodes du joueur : statistiques de match et IPG de chaque periode (memes regles)."""
     subject = _subject(access, player)
+    if periods and len(periods) == 1 and (before := previous_period(periods[0])) is not None:
+        # une seule periode (« et le mois precedent ? ») : comparee a la periode precedente de meme duree
+        periods = [before, periods[0]]
     if not periods or len(periods) < 2:
         return result("compare_periods", "Comparaison de périodes", ["Indiquez deux périodes, par exemple « novembre et décembre »."],
                       status="empty", subject=subject)
@@ -581,15 +584,26 @@ def team_performance(db: Session, access: AssistantAccess, periods: list[Period]
 
 def team_matches_analysis(db: Session, access: AssistantAccess, periods: list[Period] | None = None, team_id: UUID | None = None,
                           match_filter: str | None = None, **_: Any) -> dict:
-    """Analyse des derniers matchs collectifs ; ``match_filter`` : ``defeat`` / ``win`` (dernier match de ce type)."""
-    period = periods[0] if periods else Period(None, date.today(), "5 derniers matchs", last_matches=5)
+    """Analyse des matchs collectifs ; ``match_filter`` : ``defeat`` / ``win`` (dernier match de ce type),
+    ``defeats`` / ``wins`` (tous les matchs de ce type sur la periode, saison par defaut)."""
+    every = match_filter in ("defeats", "wins")
+    if periods:
+        period = periods[0]
+    elif every:
+        start = season_start(date.today())
+        period = Period(start, date.today(), f"depuis le début de la saison ({start:%d/%m/%Y})")
+    else:
+        period = Period(None, date.today(), "5 derniers matchs", last_matches=5)
     team_ids = _teams(access, team_id)
     rows = _team_rows(db, team_ids, Period(period.start, period.end, period.label) if match_filter else period)
     if match_filter:
-        code = {"defeat": "D", "win": "V"}[match_filter]
-        rows = [r for r in rows if r["result"] == code][-1:]
+        code = {"defeat": "D", "win": "V", "defeats": "D", "wins": "V"}[match_filter]
+        rows = [r for r in rows if r["result"] == code]
+        if not every:
+            rows = rows[-1:]
     if not rows:
-        what = {"defeat": "Aucune défaite", "win": "Aucune victoire"}.get(match_filter or "", "Aucun match joué")
+        what = {"defeat": "Aucune défaite", "win": "Aucune victoire", "defeats": "Aucune défaite",
+                "wins": "Aucune victoire"}.get(match_filter or "", "Aucun match joué")
         return result("team_matches", "Analyse de match", [_period_text(period), f"{what} sur cette période."], status="empty")
     title = "Analyse du match" if len(rows) == 1 else "Analyse des matchs"
     if len(rows) == 1:
