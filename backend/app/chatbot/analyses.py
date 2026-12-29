@@ -24,7 +24,7 @@ from app.ai import tools as ai_tools
 from app.chatbot.access import AssistantAccess
 from app.chatbot.periods import Period, coverage_note, previous_period, season_start
 from app.chatbot.tools import (ACWR_LABELS, LOW_GOOD, higher, name_of, num, result, signed, today_label)
-from app.models.sport import (POSITION_GROUPS, Match, MatchPlayerStat, MatchStatus, Player, RecordStatus, Team, TrainingAttendance,
+from app.models.sport import (POSITION_GROUPS, Match, MatchPlayerStat, MatchStatus, Player, RecordStatus, Team, TeamStatus, TrainingAttendance,
                               TrainingSession, TrainingStatus)
 from app.permissions.scopes import Capability
 from app.services import ipg, player_space, staff_analytics, staff_space
@@ -582,6 +582,65 @@ def team_performance(db: Session, access: AssistantAccess, periods: list[Period]
                   sources=["Matchs et statistiques des équipes affectées"])
 
 
+def compare_teams(db: Session, access: AssistantAccess, periods: list[Period] | None = None, team_ids: list[UUID] | None = None,
+                  **_: Any) -> dict:
+    """Comparaison de deux equipes sur une meme periode (agregats sportifs d'equipe, sans donnee individuelle sensible).
+
+    ADMIN : toutes les equipes actives ; STAFF : uniquement ses equipes affectees."""
+    period = _team_period(periods)
+    if access.role == "admin":
+        scope = list(db.scalars(select(Team.id).where(Team.status == TeamStatus.ACTIVE)))
+    else:
+        scope = list(access.staff.teams_filter(None))
+    wanted = [t for t in (team_ids or []) if t in scope] or scope
+    if len(wanted) < 2:
+        return result("compare_teams", "Comparaison d'équipes", ["Indiquez deux équipes de votre périmètre (par exemple « Seniors et U19 »)."],
+                      status="empty")
+    teams = {t.id: t for t in db.scalars(select(Team).where(Team.id.in_(wanted[:2])))}
+    ordered = [teams[t] for t in wanted[:2] if t in teams]
+    aggs = []
+    for team in ordered:
+        rows = _team_rows(db, [team.id], period)
+        aggs.append((team, rows, _team_agg(rows) if rows else None))
+    names = [t.name for t, _, _ in aggs]
+    facts = [_period_text(period) + (f" (du {period.start:%d/%m/%Y} au {period.end:%d/%m/%Y})" if period.start else ""),
+             "Même période et même méthode pour les deux équipes : matchs joués avec score saisi ; moyennes par match"]
+    table_rows = []
+    keys = [("matches", "Matchs joués", ""), ("wins", "Victoires", ""), ("draws", "Nuls", ""), ("losses", "Défaites", ""),
+            ("gf", "Buts marqués", ""), ("ga", "Buts encaissés", ""), ("gf_pm", "Buts marqués par match", ""),
+            ("ga_pm", "Buts encaissés par match", ""), ("shots_pm", "Tirs par match", ""), ("sot_pm", "Tirs cadrés par match", ""),
+            ("pass_accuracy", "Précision de passe (moyenne par match, %)", " %"), ("duel_success", "Duels gagnés (moyenne par match, %)", " %"),
+            ("xg_pm", "xG par match", "")]
+    detailed = access.role == "admin" or Capability.VIEW_PERFORMANCE in access.capabilities
+    if not detailed:  # profil sans statistiques de performance : resultats et buts uniquement
+        keys = keys[:8]
+    for key, label, unit in keys:
+        values = [a[key] if a else None for _, _, a in aggs]
+        table_rows.append([label, *values])
+    for (team, rows, a) in aggs:
+        if a:
+            facts.append(f"Point clé : {team.name} — {a['matches']} match(s) joué(s) : {a['wins']} victoire(s), {a['draws']} nul(s), "
+                         f"{a['losses']} défaite(s) ; {a['gf']} but(s) marqué(s), {a['ga']} encaissé(s)")
+        else:
+            facts.append(f"Point clé : {team.name} — aucun match joué sur cette période")
+    if all(a for _, _, a in aggs):
+        for key, label, unit in [("wins", "victoires", ""), ("gf_pm", "buts marqués par match", ""), ("ga_pm", "buts encaissés par match", ""),
+                                 ("pass_accuracy", "précision de passe moyenne", " %"), ("xg_pm", "xG par match", "")][:3 + 2 * detailed]:
+            values = [a[key] for _, _, a in aggs]
+            line = higher(label, names, values, unit)
+            if key == "ga_pm" and None not in values and values[0] != values[1]:
+                line += " (moins de buts encaissés = meilleur)"
+            facts.append(line)
+    chart = None
+    if all(a for _, _, a in aggs):
+        chart = {"type": "bar", "title": f"Bilan comparé ({period.label})", "categories": ["Victoires", "Nuls", "Défaites", "Buts marqués", "Buts encaissés"],
+                 "series": [{"name": t.name, "data": [a["wins"], a["draws"], a["losses"], a["gf"], a["ga"]]} for t, _, a in aggs]}
+    return result("compare_teams", "Comparaison d'équipes", facts, chart=chart, exact_only=True,
+                  table={"columns": ["Indicateur", *names], "rows": table_rows},
+                  notes=["Totaux d'équipe = somme des statistiques individuelles saisies ; un faible nombre de matchs limite la comparaison."],
+                  sources=["Matchs et statistiques d'équipe"], subject=" et ".join(names))
+
+
 def team_matches_analysis(db: Session, access: AssistantAccess, periods: list[Period] | None = None, team_id: UUID | None = None,
                           match_filter: str | None = None, **_: Any) -> dict:
     """Analyse des matchs collectifs ; ``match_filter`` : ``defeat`` / ``win`` (dernier match de ce type),
@@ -999,6 +1058,123 @@ def fatigue_signals(db: Session, access: AssistantAccess, team_id: UUID | None =
                   sources=["Module IA écarts de fatigue", "Module IA vigilance"])
 
 
+def player_recovery(db: Session, access: AssistantAccess, player: Player, periods: list[Period] | None = None, **_: Any) -> dict:
+    """Fatigue et recuperation d'UN joueur (staff habilite) : questionnaires, charge, ecarts statistiques.
+
+    Valeurs lues en base au moment de la requete ; aucune autre personne n'est citee ; aucun diagnostic."""
+    from app.ai import service as ai_service
+    from app.chatbot import definitions as D
+    from app.services import wellness as W
+    from app.services.staff_analytics import wellness_by_player
+
+    today = date.today()
+    period = periods[0] if periods else Period(today - timedelta(days=6), today, "7 derniers jours (période par défaut)")
+    start = period.start or season_start(today)
+    entries = sorted(wellness_by_player(db, [player.id], start - timedelta(days=28)).get(player.id, []), key=lambda e: e.entry_date)
+    in_period = [e for e in entries if start <= e.entry_date <= period.end]
+    name = name_of(player)
+    facts = [f"Joueur : {name} (analyse limitée à ce joueur)", _period_text(period) + f", du {start:%d/%m/%Y} au {period.end:%d/%m/%Y}"]
+    rows: list[list] = []
+    if in_period:
+        avg = {f: W.average(in_period, f) for f in ("score", "fatigue", "sleep_hours", "sleep_quality", "soreness", "stress", "mood")}
+        last = in_period[-1]
+        read = W.entry_read(last, entries)
+        facts += [f"Point clé : score de bien-être moyen {D.read_score(avg['score'])} ({len(in_period)} questionnaire(s) sur la période)",
+                  "Moyenne de la période — " + D.read_low_good(avg["fatigue"], "fatigue"),
+                  "Moyenne de la période — " + D.read_low_good(avg["soreness"], "courbatures / douleurs musculaires"),
+                  "Moyenne de la période — " + D.read_low_good(avg["stress"], "stress"),
+                  "Moyenne de la période — " + D.read_sleep(avg["sleep_hours"], avg["sleep_quality"]),
+                  f"Dernier questionnaire ({last.entry_date:%d/%m/%Y}) : score {D.read_score(read['score'])} ; fatigue {last.fatigue}/5, "
+                  f"courbatures {last.soreness}/5, stress {last.stress}/5, sommeil {num(last.sleep_hours)} h (qualité {last.sleep_quality}/5)",
+                  f"Écart à son habitude (z-score du dernier score) : {D.read_z(read['z_score'])}"]
+        rows += [["Score de bien-être (5-25)", avg["score"], read["score"], "plus élevé = meilleur"],
+                 ["Fatigue (1-5)", avg["fatigue"], last.fatigue, "plus bas = favorable"],
+                 ["Courbatures (1-5)", avg["soreness"], last.soreness, "plus bas = favorable"],
+                 ["Stress (1-5)", avg["stress"], last.stress, "plus bas = favorable"],
+                 ["Sommeil (h)", avg["sleep_hours"], last.sleep_hours, "moins de 6 h : à surveiller"],
+                 ["Qualité du sommeil (1-5)", avg["sleep_quality"], last.sleep_quality, "plus élevé = meilleur"]]
+    else:
+        facts.append("Aucun questionnaire de bien-être sur la période : fatigue, sommeil et courbatures non disponibles.")
+    if Capability.VIEW_LOAD in access.capabilities:
+        load = next((r for r in staff_analytics.load_overview(db, access.staff)["players"] if str(r["player_id"]) == str(player.id)), None)
+        if load:
+            facts += [f"Charge (au {today:%d/%m/%Y}) : ACWR (Acute:Chronic Workload Ratio) {D.read_acwr(load['acwr'])}",
+                      f"Monotonie sur 7 jours : {D.read_monotony(load['monotony'])}"]
+            rows += [["ACWR (7 j / 28 j)", None, load["acwr"], ACWR_LABELS.get(load["acwr_zone"] or "", "non calculé")],
+                     ["Monotonie (7 j)", None, load["monotony"], "élevée si > 2"]]
+    mods = ai_service.player_insights(db, player, access.ai_capabilities, only=("fatigue",))["modules"]
+    fat = mods.get("fatigue")
+    if fat and fat["available"]:
+        d = fat["data"]
+        labels = {"habituel": "habituel", "ecart_inhabituel": "écart inhabituel", "ecart_marque": "écart marqué", "ecart_favorable": "écart favorable"}
+        when = d.get("evaluated_date")
+        when = f", questionnaire du {date.fromisoformat(when):%d/%m/%Y}" if isinstance(when, str) else ""
+        facts.append(f"Écart statistique de fatigue (module expérimental{when}) : {labels.get(d.get('level') or '', d.get('level'))}, "
+                     f"score {num(d.get('score'), 2)} (seuils expérimentaux {num(d['thresholds']['unusual'], 2)} et "
+                     f"{num(d['thresholds']['marked'], 2)} ; un écart n'est pas un diagnostic)")
+        for f in (d.get("factors") or [])[:4]:
+            if f.get("contributing"):
+                facts.append(f"Facteur contributif : {f['label']} {num(f.get('value'))} contre {num(f.get('reference_median'))} habituellement "
+                             f"(z {num(f.get('z'), 1)}, {'défavorable' if f.get('direction') == 'defavorable' else 'favorable'})")
+    elif fat:
+        facts.append(f"Écart statistique de fatigue indisponible : {fat['message']}")
+    chart = None
+    series = [e for e in entries if e.entry_date >= today - timedelta(days=13)]
+    if series:
+        chart = {"type": "line", "title": f"{name} : score de bien-être et fatigue (14 derniers jours)",
+                 "categories": [f"{e.entry_date:%d/%m}" for e in series],
+                 "series": [{"name": "Score de bien-être (sur 25)", "data": [W.wellness_score(e) for e in series]},
+                            {"name": "Fatigue (sur 5)", "data": [e.fatigue for e in series]}]}
+    notes = ["Données déclaratives : un indicateur isolé ne permet aucune conclusion médicale. Aucun diagnostic ni prescription ; "
+             "toute décision relève du staff médical."]
+    return result("player_recovery", "Fatigue et récupération", facts, status="ok" if len(facts) > 2 else "empty", chart=chart, exact_only=True,
+                  table={"columns": ["Indicateur", "Moyenne de la période", "Dernière valeur", "Lecture"], "rows": rows} if rows else None,
+                  notes=notes, sources=["Questionnaires de bien-être (scores, sans commentaire)", "Charge d'entraînement", "Module IA écarts de fatigue"],
+                  subject=name)
+
+
+def return_dates(db: Session, access: AssistantAccess, team_id: UUID | None = None, **_: Any) -> dict:
+    """Echeances de retour ENREGISTREES par le staff medical (consultation tracee) ; aucune decision d'aptitude.
+
+    Retard = jours depuis la date previsionnelle depassee d'un dossier encore ouvert ; duree d'absence =
+    jours depuis la blessure (dossier ouvert) ou jusqu'au retour effectif (dossier clos)."""
+    from app.services import medical
+
+    data = medical.list_injuries(db, access.staff, team_id=team_id, status="active")  # trace dans le journal medical
+    today = date.today()
+    items = data["items"]
+    overdue = sorted([i for i in items if i["overdue"]], key=lambda i: i["expected_return_date"])
+    upcoming = sorted([i for i in items if i["expected_return_date"] and i["expected_return_date"] >= today], key=lambda i: i["expected_return_date"])
+    undated = [i for i in items if not i["expected_return_date"]]
+    facts = [f"Point clé : {len(items)} dossier(s) médical(aux) ouvert(s) ; date prévisionnelle de retour dépassée pour {len(overdue)} : "
+             + ("; ".join(f"{i['player_name']} (prévue le {i['expected_return_date']:%d/%m/%Y}, dépassée de "
+                          f"{(today - i['expected_return_date']).days} jour(s), statut « {i['status_label']} »)" for i in overdue) if overdue else "aucun"),
+             "Prochaines échéances : " + ("; ".join(f"{i['player_name']} le {i['expected_return_date']:%d/%m/%Y} "
+                                                  f"(dans {(i['expected_return_date'] - today).days} jour(s))" for i in upcoming[:5]) if upcoming else "aucune"),
+             f"Dossiers sans date prévisionnelle : {len(undated)}",
+             "Une date prévisionnelle dépassée signale un dossier à revoir ; elle ne signifie pas que le joueur est apte. "
+             "La décision de retour reste celle du staff médical"]
+    rows = [[i["player_name"], i["team_name"], i["status_label"], f"{i['injury_date']:%d/%m/%Y}",
+             f"{i['expected_return_date']:%d/%m/%Y}" if i["expected_return_date"] else "non renseignée",
+             (today - i["expected_return_date"]).days if i["overdue"] else 0, i["days_out"]]
+            for i in overdue + upcoming + undated]
+    return result("return_dates", "Échéances de retour enregistrées", facts, exact_only=True,
+                  table={"columns": ["Joueur", "Équipe", "Statut", "Début", "Retour prévu", "Jours de retard", "Jours d'absence"], "rows": rows},
+                  notes=[f"Dates saisies par le staff médical, au {today:%d/%m/%Y}. Consultation enregistrée dans le journal médical."],
+                  sources=["Suivi médical (dossiers ouverts, dates uniquement)"])
+
+
+def definition(db: Session, access: AssistantAccess, keys: list[str] | None = None, **_: Any) -> dict:
+    """Definitions centralisees des indicateurs (aucune donnee personnelle)."""
+    from app.chatbot import definitions as D
+
+    keys = [k for k in (keys or []) if k in D.DEFINITIONS] or ["acwr"]
+    facts = [D.fact(k) for k in keys]
+    return result("definition", "Définition des indicateurs", facts, exact_only=True,
+                  table={"columns": ["Indicateur", "Définition"], "rows": [[k.upper() if len(k) <= 5 else k.capitalize(), D.DEFINITIONS[k]] for k in keys]},
+                  sources=["Règles documentées de FootPerf (charge, bien-être, modules IA)"])
+
+
 def vigilance_limits(db: Session, access: AssistantAccess, **_: Any) -> dict:
     facts = ["Point clé : le module de vigilance applique des règles de charge (ACWR, monotonie) et de récupération déclarée ; "
              "il ne calcule aucune probabilité de blessure",
@@ -1049,20 +1225,32 @@ def wellness_periods(db: Session, access: AssistantAccess, player: Player | None
 # ------------------------------------------------------------------ ADMIN (agregats sans nom)
 def platform_overview(db: Session, access: AssistantAccess, **_: Any) -> dict:
     from app.api.routes.dashboard import admin_dashboard
-    k = admin_dashboard(access.user, db)["kpis"]
+    data = admin_dashboard(access.user, db)
+    k, scope = data["kpis"], data.get("scope", {})
     status = ai_tools.ai_status()
-    loaded = sum(1 for m in status.get("modules", {}).values() if isinstance(m, dict) and m.get("present"))
-    facts = [f"Point clé : {k['teams']} équipe(s), {k['players']} joueur(s) actif(s), {k['staff']} membre(s) du staff, "
-             f"{k['active_accounts']} compte(s) actif(s)",
-             f"Activité : {k['matches_played']} match(s) joué(s) sur {k['matches']} enregistré(s), {k['trainings']} séance(s)",
-             f"Disponibilité : {num(k['availability_rate'])} % ; joueurs indisponibles : {k['unavailable_players']}",
-             f"Modules IA : 4 modules (estimation de performance, profil de jeu, vigilance charge et récupération, écarts de fatigue) ; "
-             f"{loaded} artefact(s) présent(s) sur {len(status['modules'])}" if status.get("modules") else
-             "Modules IA : 4 modules (estimation de performance, profil de jeu, vigilance charge et récupération, écarts de fatigue)"]
-    return result("platform_overview", "Bilan de la plateforme", facts,
-                  chart={"type": "bar", "title": "Effectifs de la plateforme", "categories": ["Équipes", "Joueurs", "Staff", "Matchs joués", "Séances"],
-                         "series": [{"name": "Nombre", "data": [k["teams"], k["players"], k["staff"], k["matches_played"], k["trainings"]]}]},
-                  notes=["Agrégats sans donnée nominative ; aucune donnée de bien-être individuelle."], sources=["Tableau de bord ADMIN"])
+    present = sum(1 for m in status.get("modules", {}).values() if isinstance(m, dict) and m.get("present"))
+    facts = [f"Point clé : {k['teams']} équipe(s) active(s) et {k['players']} joueur(s) actif(s) (effectif sportif) ; "
+             f"{k['staff']} membre(s) du staff ; {k['active_accounts']} compte(s) utilisateur actif(s) (comptes de la plateforme, tous rôles)",
+             "Période : toutes les données enregistrées (aucun filtre de date) ; disponibilité calculée pour aujourd'hui",
+             f"Matchs : {k['matches']} enregistré(s), dont {k['matches_played']} joué(s) avec score saisi",
+             f"Séances : {k['trainings']} enregistrée(s), dont {k.get('trainings_completed', 'non disponible')} réalisée(s), "
+             f"{k.get('trainings_planned', 'non disponible')} planifiée(s) et {k.get('trainings_cancelled', 'non disponible')} annulée(s)",
+             f"Disponibilité actuelle (aujourd'hui) : {num(k['availability_rate'])} % de l'effectif ; joueur(s) indisponible(s) : "
+             f"{k['unavailable_players']} (motif non détaillé)",
+             f"Modules IA : 4 modules (estimation de performance, profilage, vigilance par règles, écarts de fatigue) ; "
+             f"{present} artefact(s) de modèle présent(s) sur {len(status.get('modules', {}))} (la vigilance n'utilise pas d'artefact)",
+             f"Nature des données : {scope.get('data_label', 'non précisée')}"]
+    charts_note = "Effectifs et activité sportive sont présentés séparément."
+    table = {"columns": ["Indicateur", "Valeur", "Portée"],
+             "rows": [["Équipes actives", k["teams"], "effectif sportif"], ["Joueurs actifs", k["players"], "effectif sportif"],
+                      ["Membres du staff", k["staff"], "effectif"], ["Comptes actifs", k["active_accounts"], "plateforme (tous rôles)"],
+                      ["Matchs enregistrés", k["matches"], "activité"], ["Matchs joués", k["matches_played"], "activité"],
+                      ["Séances enregistrées", k["trainings"], "activité"], ["Séances réalisées", k.get("trainings_completed"), "activité"],
+                      ["Disponibilité actuelle (%)", k["availability_rate"], "aujourd'hui"]]}
+    return result("platform_overview", "Bilan de la plateforme", facts, exact_only=True, table=table,
+                  chart={"type": "bar", "title": "Activité sportive enregistrée", "categories": ["Matchs enregistrés", "Matchs joués", "Séances enregistrées", "Séances réalisées"],
+                         "series": [{"name": "Nombre", "data": [k["matches"], k["matches_played"], k["trainings"], k.get("trainings_completed")]}]},
+                  notes=["Agrégats sans donnée nominative ; aucune donnée de bien-être individuelle. " + charts_note], sources=["Tableau de bord ADMIN"])
 
 
 def positions(db: Session, access: AssistantAccess, **_: Any) -> dict:
@@ -1115,26 +1303,84 @@ def admin_alerts(db: Session, access: AssistantAccess, **_: Any) -> dict:
                   sources=["Tableau de bord ADMIN", "Modules IA (agrégats)"])
 
 
-def ai_modules(db: Session, access: AssistantAccess, **_: Any) -> dict:
+AI_MODULES = [  # (cle, nom, objectif, fonctionnement, donnees, limite) : conclusions des phases ML 8 a 11 (docs/ml/)
+    ("performance", "Estimation expérimentale de performance (ML 1)",
+     "Estimer la note PlayeRank du prochain match à partir des matchs précédents",
+     "Modèle d'apprentissage (gradient boosting) entraîné sur des données publiques",
+     "Statistiques des matchs précédents du joueur (hors gardiens)",
+     "Capacité prédictive limitée (R² 0,023 sur le test) ; erreur absolue moyenne 0,0117 sur l'échelle PlayeRank, qui n'est ni l'IPG "
+     "ni une note sur 100 et n'est pas un intervalle de confiance individuel"),
+    ("profile", "Profilage statistique des joueurs (ML 3)",
+     "Situer le style de jeu d'un joueur parmi 3 profils statistiques de son groupe de postes",
+     "Regroupement non supervisé (KMeans, k = 3 par groupe de postes)",
+     "Moyennes par 90 minutes sur au moins 10 matchs et 900 minutes (gardiens non couverts)",
+     "Exploratoire : profils peu séparés (silhouettes 0,18 à 0,23) ; un profil n'est pas un poste ni une consigne tactique ; "
+     "la distance au profil n'est pas une probabilité"),
+    ("vigilance", "Vigilance liée à la charge et à la récupération (ML 2)",
+     "Signaler les situations de charge ou de récupération à examiner par le staff",
+     "Règles déterministes documentées (ACWR, monotonie, questionnaires), sans modèle prédictif",
+     "Charge d'entraînement (sRPE) et questionnaires de bien-être",
+     "Aucun modèle de probabilité de blessure n'a été validé (aucun modèle ne se distingue du hasard sur TACKLE) : aucune probabilité n'est affichée"),
+    ("fatigue", "Détection statistique des écarts de fatigue (ML 4)",
+     "Repérer un questionnaire du jour inhabituel par rapport aux habitudes du joueur",
+     "Écart statistique (z robustes) avec des seuils issus du jeu public SoccerMon",
+     "Questionnaire du jour et historique de questionnaires du joueur",
+     "Seuils expérimentaux non validés cliniquement ; un écart n'est ni un diagnostic ni une mesure physiologique de la fatigue"),
+]
+STATUS_WORDS = {"ok": "évaluable", "position_not_covered": "poste non couvert", "insufficient_history": "historique insuffisant",
+                "no_upcoming_match": "aucun match à venir", "no_wellness_today": "pas de questionnaire du jour", "atypical": "atypique",
+                "model_unavailable": "modèle indisponible", "no_data": "aucune donnée", "missing_values": "données manquantes"}
+
+
+def ai_modules(db: Session, access: AssistantAccess, technical: bool = False, **_: Any) -> dict:
+    """Les quatre modules IA : objectif, etat reel, fonctionnement, donnees, limites (agregats sans nom).
+    Les chemins d'artefacts et les versions ne sont donnes que sur demande technique."""
     overview = ai_tools.admin_overview(db)
     statuses = overview.get("statuses", {})
+    artifacts = (overview.get("status") or {}).get("modules", {})
     n = overview.get("players_analysed", 0)
+    art_key = {"performance": "performance", "profile": "profiling", "fatigue": "fatigue"}
 
-    def ok(module):
-        return statuses.get(module, {}).get("ok", 0)
-    facts = [
-        "Point clé : 4 modules IA — estimation de performance (ML 1), vigilance charge et récupération (ML 2, sans probabilité), "
-        "profil de jeu (ML 3), écarts de fatigue (ML 4)",
-        "ML 1 : estimation expérimentale de la note PlayeRank (échelle propre, ni IPG ni note sur 100) ; R² 0,023 sur le test, erreur absolue "
-        "moyenne 0,0117 (moyenne des erreurs passées, pas un intervalle de confiance) ; gardiens non couverts",
-        "ML 2 : aucun modèle prédictif validé ; règles de vigilance sans valeur médicale",
-        "ML 3 : KMeans par poste (k = 3), silhouettes faibles (0,18 à 0,23) ; 10 matchs et 900 minutes requis ; la distance au profil n'est pas une probabilité",
-        "ML 4 : écart à l'habitude (norme des z robustes), seuils expérimentaux issus de SoccerMon, questionnaire du jour requis",
-        f"Données suffisantes aujourd'hui (sur {n} joueur(s) actif(s)) : profil de jeu {ok('profile')}, vigilance {ok('vigilance')}, écarts de fatigue {ok('fatigue')}",
-    ]
-    table = {"columns": ["Module", "Statut", "Joueurs"], "rows": [[m, s, c] for m, st in statuses.items() for s, c in st.items()]}
-    return result("ai_modules", "Modules IA : état et limites", facts, table=table,
-                  notes=["Résultats expérimentaux, d'aide à l'analyse uniquement."], sources=["docs/ai-integration.md", "Modules IA (agrégats)"])
+    def state(key: str) -> str:
+        if key == "vigilance":
+            ok = statuses.get("vigilance", {}).get("ok", 0)
+            return f"opérationnel (règles) — calculé pour {ok} joueur(s) sur {n}"
+        art = artifacts.get(art_key[key], {})
+        if not art.get("present"):
+            return "indisponible (artefact absent)"
+        if art.get("error"):
+            return "indisponible (erreur de chargement)"
+        counts = statuses.get(key, {})
+        if key == "performance" and not counts:
+            return "opérationnel à la demande (calcul par joueur, avant un match programmé)"
+        detail = ", ".join(f"{STATUS_WORDS.get(k, k)} {v}" for k, v in sorted(counts.items()))
+        return "opérationnel" + (f" — {detail}" if detail else "")
+
+    rows, facts = [], ["Point clé : FootPerf comporte 4 modules d'aide à la décision ; seuls deux reposent sur un modèle appris "
+                       "(estimation de performance et profilage), la vigilance applique des règles et les écarts de fatigue sont statistiques"]
+    for key, name, goal, how, data, limit in AI_MODULES:
+        st = state(key)
+        rows.append([name, goal, st, how, data, limit])
+        facts.append(f"{name} : {goal.lower()} — {how.lower()} ; état : {st}")
+    facts.append("Limites : estimation à capacité prédictive limitée, profils exploratoires, aucune probabilité de blessure, écarts de fatigue "
+                 "sans valeur de diagnostic (détail par module dans le tableau)")
+    levels = overview.get("vigilance_levels") or {}
+    if levels:
+        facts.append("Niveaux de vigilance aujourd'hui (agrégat sans nom) : " + ", ".join(f"{k} {v}" for k, v in sorted(levels.items())))
+    if technical:
+        for name, art in artifacts.items():
+            facts.append(f"Détail technique — artefact {name} : {art.get('artifact')} ({'chargé' if art.get('loaded') else 'présent, chargé à la demande' if art.get('present') else 'absent'})")
+        versions = (overview.get("status") or {}).get("versions") or {}
+        facts.append("Détail technique — versions : " + ", ".join(f"{k} {v}" for k, v in versions.items()))
+    chart = None
+    prof = overview.get("profiles") or {}
+    if prof:
+        chart = {"type": "bar", "title": "Répartition des profils statistiques (joueurs actifs évaluables)", "categories": list(prof),
+                 "series": [{"name": "Joueurs", "data": list(prof.values())}]}
+    return result("ai_modules", "Les quatre modules d'intelligence artificielle", facts, exact_only=True, chart=chart,
+                  table={"columns": ["Module", "Objectif", "État actuel", "Fonctionnement", "Données utilisées", "Principales limites"], "rows": rows},
+                  notes=["Résultats expérimentaux, d'aide à l'analyse uniquement ; les données de démonstration sont fictives et n'ont pas servi à "
+                         "valider les modèles."], sources=["docs/ml/ (phases 8 à 11)", "Modules IA (agrégats sans nom)"])
 
 
 def data_quality(db: Session, access: AssistantAccess, **_: Any) -> dict:
@@ -1292,6 +1538,7 @@ def _register() -> None:
         ("wellness_periods", "Bien-être sur deux périodes", "Compare le bien-être déclaré sur deux périodes", me_or_staff, (well,), "optional", wellness_periods),
         ("team_performance", "Performances collectives", "Synthèse des performances collectives sur une période", ("staff",), (perf,), "none", team_performance),
         ("team_matches", "Analyse de match", "Analyse des derniers matchs, du dernier match ou de la dernière défaite", ("staff",), (perf,), "none", team_matches_analysis),
+        ("compare_teams", "Comparaison d'équipes", "Compare deux équipes sur une même période (résultats, buts, statistiques d'équipe)", ("staff", "admin"), (), "none", compare_teams),
         ("home_away", "Domicile / extérieur", "Compare les matchs à domicile et à l'extérieur", ("staff",), (perf,), "none", home_away),
         ("wins_losses", "Victoires / défaites", "Compare les matchs gagnés et perdus", ("staff",), (perf,), "none", wins_losses),
         ("finishing", "Efficacité devant le but", "Buts marqués et buts attendus (xG), conversion des tirs", ("staff",), (perf,), "none", finishing),
@@ -1303,12 +1550,16 @@ def _register() -> None:
         ("load_performance", "Charge et performance", "Association charge / performance (si les données suffisent)", ("staff",), (load, perf), "none", load_performance),
         ("availability", "Disponibilité", "Disponibilité partageable de l'effectif", ("staff",), (Capability.VIEW_AVAILABILITY,), "none", availability),
         ("fatigue_signals", "Signaux de fatigue", "Écarts de fatigue et vigilance de l'effectif", ("staff",), (load, well), "none", fatigue_signals),
+        ("player_recovery", "Fatigue et récupération", "Fatigue, sommeil, courbatures, charge et écarts de fatigue d'un joueur", ("staff",), (well,), "required", player_recovery),
+        ("return_dates", "Échéances de retour", "Dates prévisionnelles de retour enregistrées, retards et dossiers à revoir", ("staff",), (), "none", return_dates),
+        ("definition", "Définitions", "Définition des indicateurs (ACWR, monotonie, sRPE, RPE, bien-être, z-score)", ("player", "staff", "admin"), (), "none", definition),
         ("vigilance_limits", "Limites de la vigilance", "Limites du module de vigilance et des écarts de fatigue", ("staff", "admin"), (), "none", vigilance_limits),
         ("platform_overview", "Bilan de la plateforme", "Bilan global de la plateforme", ("admin",), (), "none", platform_overview),
         ("positions", "Répartition par poste", "Répartition des joueurs par poste", ("admin",), (), "none", positions),
         ("global_trends", "Tendances globales", "Tendances globales de performance par mois", ("admin",), (), "none", global_trends),
         ("admin_alerts", "Alertes globales", "Alertes globales sans donnée individuelle", ("admin",), (), "none", admin_alerts),
-        ("ai_modules", "Modules IA", "État, données et limites des 4 modules IA", ("admin",), (), "none", ai_modules),
+        ("ai_modules", "Modules IA", "Objectif, état, données et limites des 4 modules IA", ("admin",), (), "none", ai_modules),
+        ("ai_status", "État IA", "État des modules IA (quatre modules, détails techniques sur demande)", ("admin",), (), "none", ai_modules),
         ("data_quality", "Qualité des données", "Qualité et complétude des données", ("admin",), (), "none", data_quality),
         ("scientific_limits", "Limites scientifiques", "Limites scientifiques de la plateforme", ("player", "staff", "admin"), (), "none", scientific_limits),
     ]

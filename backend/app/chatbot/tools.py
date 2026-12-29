@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.ai import recommendations as ai_recommendations
 from app.ai import runtime as ai_runtime
 from app.ai import service as ai_service
+from app.chatbot import definitions as D
 from app.chatbot.access import AssistantAccess
 from app.models.sport import POSITION_GROUPS, MatchStatus, Player, RecordStatus, Team, TeamStatus
 from app.permissions.scopes import Capability
@@ -50,6 +51,7 @@ AI_STATUS_LABELS = {"ok": "calculé", "atypical": "calculé (joueur atypique)", 
                     "missing_values": "données manquantes", "no_wellness_today": "pas de questionnaire du jour", "no_data": "aucune donnée",
                     "model_unavailable": "modèle indisponible", "invalid_inputs": "données invalides"}
 LEVEL_LABELS = {"critical": "prioritaire", "attention": "attention", "info": "information"}
+MEDICAL_DATES_TOOLS = {"return_dates"}
 
 
 # ------------------------------------------------------------------ formatage
@@ -126,7 +128,7 @@ def higher(label: str, names: list[str], values: list, unit: str = "") -> str:
     if values[0] == values[1]:
         return f"Point clé : {label} identique ({num(values[0], 2)}{unit})"
     i = 0 if values[0] > values[1] else 1
-    return f"Point clé : {label} plus élevé(e) pour {names[i]} ({num(values[i], 2)}{unit} contre {num(values[1 - i], 2)}{unit})"
+    return f"Point clé : {label} — valeur la plus élevée pour {names[i]} ({num(values[i], 2)}{unit} contre {num(values[1 - i], 2)}{unit})"
 
 
 def refuse(tool: str, message: str) -> dict:
@@ -255,21 +257,38 @@ def player_stats(db: Session, access: AssistantAccess, player: Player, **_: Any)
                   sources=["Statistiques individuelles des matchs joués"], subject=_subject(access, player))
 
 
-def compare(db: Session, access: AssistantAccess, players: list[Player], **_: Any) -> dict:
+COMPARE_KEYS = [("minutes", "minutes jouées", ""), ("goals", "buts", ""), ("assists", "passes décisives", ""),
+                ("pass_accuracy", "précision de passe", " %"), ("duel_success", "duels gagnés", " %"), ("xg", "xG (buts attendus)", ""),
+                ("yellow_cards", "cartons jaunes", "")]
+
+
+def compare(db: Session, access: AssistantAccess, players: list[Player], periods: list | None = None, **_: Any) -> dict:
+    """Comparaison deterministe de deux joueurs : memes periode, filtres et methode pour le texte, le tableau et le graphique."""
     if len(players) != 2:
         return result("compare", "Comparaison", ["Indiquez deux joueurs de vos équipes affectées."], status="empty")
-    data = staff_analytics.compare_players(db, access.staff, [p.id for p in players], None, None)
+    period = periods[0] if periods else None
+    data = staff_analytics.compare_players(db, access.staff, [p.id for p in players],
+                                           period.start if period else None, period.end if period else None)
     rows_data = data["players"]
     names = [r["name"] for r in rows_data]
-    facts = [f"Période : du {day(data['period'][0])} au {day(data['period'][1])}"]
-    table_rows = []
-    for key, label in STAT_ROWS:
-        values = [r["totals"].get(key) for r in rows_data]
-        table_rows.append([label, *values])
-        if key in ("minutes", "goals", "assists", "pass_accuracy", "duel_success", "xg"):
-            facts.append(higher(label.lower(), names, values, " %" if "(%)" in label else ""))
+    start, end = data["period"]
+    label = period.label if period else "90 derniers jours (période par défaut)"
+    facts = [f"Période commune aux deux joueurs : {label}, du {day(start)} au {day(end)} (statistiques, IPG et dimensions)"]
+    facts.append("Lecture : chaque indicateur est comparé séparément ; aucune conclusion globale sur le « meilleur » joueur n'est tirée de ces chiffres")
+    ipgs = [r["ipg"].get("value") for r in rows_data]
+    facts.append(higher("IPG sur cette période", names, ipgs, " sur 100") if None not in ipgs else
+                 "Point clé : IPG non comparable sur cette période : " + ", ".join(
+                     f"{n} {num(v) + ' sur 100' if v is not None else 'non publié (couverture insuffisante)'}" for n, v in zip(names, ipgs)))
+    table_rows = [["IPG (sur 100)", *ipgs]]
+    for key, row_label in STAT_ROWS:
+        table_rows.append([row_label, *[(r["totals"] or {}).get(key) for r in rows_data]])
+    for key, text, unit in COMPARE_KEYS:
+        values = [(r["totals"] or {}).get(key) for r in rows_data]
+        line = higher(text, names, values, unit)
+        if key == "yellow_cards" and None not in values and values[0] != values[1]:
+            line += " (moins de cartons = meilleure discipline)"
+        facts.append(line)
     dims = [d for d in rows_data[0]["dimensions"] if d.get("status") != "restricted"]
-    facts.insert(1, higher("IPG", names, [r["ipg"].get("value") for r in rows_data], " sur 100"))
     chart = None
     if dims:
         labels = [d["label"] for d in dims]
@@ -277,13 +296,25 @@ def compare(db: Session, access: AssistantAccess, players: list[Player], **_: An
         for r in rows_data:
             by_key = {d["key"]: d["score"] for d in r["dimensions"]}
             series.append({"name": r["name"], "data": [by_key.get(d["key"]) for d in dims]})
-        chart = {"type": "bar", "title": "Dimensions (sur 100)", "categories": labels, "y_max": 100, "series": series}
-        for i, label in enumerate(labels):
-            facts.append(higher(f"dimension {label}", names, [s["data"][i] for s in series], " sur 100"))
-    notes = ["Comparer des joueurs de postes différents a une portée limitée : les références sont établies par poste."]
+        chart = {"type": "bar", "title": f"Dimensions de l'IPG (sur 100, {label})", "categories": labels, "y_max": 100, "series": series}
+        not_rated = []
+        for i, dim_label in enumerate(labels):
+            values = [s["data"][i] for s in series]
+            table_rows.append([f"Dimension {dim_label} (sur 100)", *values])
+            if None in values:
+                not_rated.append(dim_label)
+            else:
+                facts.append(higher(f"dimension {dim_label}", names, values, " sur 100"))
+        if not_rated:
+            facts.append("Dimensions non évaluées pour au moins un joueur (données insuffisantes, jamais remplacées par zéro) : " + ", ".join(not_rated))
+    for r in rows_data:
+        if not r["totals"]:
+            facts.append(f"{r['name']} : aucun match joué sur cette période (statistiques non disponibles, jamais remplacées par zéro)")
+    notes = ["Même période, mêmes filtres et même méthode pour le texte, le tableau et le graphique. Comparer des joueurs de postes "
+             "différents a une portée limitée : les références sont établies par poste."]
     if len({r.get("position_group") for r in rows_data}) > 1:
         notes.append("Les deux joueurs n'appartiennent pas au même groupe de postes.")
-    return result("compare", "Comparaison de joueurs", facts, notes=notes, chart=chart,
+    return result("compare", "Comparaison de joueurs", facts, notes=notes, chart=chart, exact_only=True,
                   table={"columns": ["Indicateur", *names], "rows": table_rows}, sources=["Statistiques de match", "Méthodologie IPG"],
                   subject=" et ".join(names))
 
@@ -351,12 +382,12 @@ def training(db: Session, access: AssistantAccess, player: Player | None = None,
                  f"RPE moyen : {num(s['avg_rpe'])}", f"Charge aiguë (7 jours, sRPE) : {num(s['acute_load'])} UA",
                  f"Charge chronique (28 jours, moyenne hebdomadaire) : {num(s['chronic_load'])} UA",
                  f"ACWR : {num(s['acwr'], 2)} ({ACWR_LABELS.get(s['acwr_zone'] or '', 'non calculé')})",
-                 f"Monotonie (7 jours) : {num(s['monotony'], 2)}", f"Séances chargées sur 28 jours : {num(s['sessions_28d'])}",
+                 f"Monotonie (7 jours) : {D.read_monotony(s['monotony'])}", f"Séances chargées sur 28 jours : {num(s['sessions_28d'])}",
                  f"RPE en attente de saisie : {num(s['pending_rpe'])}"]
         weekly = data["weekly_load"]
         chart = {"type": "bar", "title": "Charge hebdomadaire (UA, sRPE)", "categories": [day(w["week"])[:5] for w in weekly],
                  "series": [{"name": "Charge", "data": [w["load"] for w in weekly]}]}
-        return result("training", "Entraînements et charge", facts, chart=chart, notes=data["rules"][:2],
+        return result("training", "Entraînements et charge", facts, chart=chart, notes=data["rules"][:2], exact_only=True,
                       sources=["Séances, présences et RPE"], subject="vous")
     data = staff_analytics.load_overview(db, access.staff)
     rows = data["players"]
@@ -366,10 +397,19 @@ def training(db: Session, access: AssistantAccess, player: Player | None = None,
             return result("training", "Charge", [f"Aucune donnée de charge pour {name_of(player)}."], status="empty")
         facts = [f"Joueur : {row['name']}", f"Charge aiguë (7 jours) : {num(row['acute_load'])} UA",
                  f"Charge chronique (moyenne hebdomadaire sur 28 jours) : {num(row['chronic_load'])} UA par semaine",
-                 f"ACWR : {num(row['acwr'], 2)} ({ACWR_LABELS.get(row['acwr_zone'] or '', 'non calculé')})",
-                 f"Monotonie : {num(row['monotony'], 2)}", f"Séances sur la période ({data['days']} jours) : {num(row['sessions'])}",
-                 f"Distance totale : {num(row['distance_km'])} km", f"RPE moyen : {num(row['avg_rpe'])}"]
-        return result("training", "Charge d'entraînement", facts, sources=["Séances, présences et RPE"], subject=row["name"])
+                 f"Point clé : ACWR (Acute:Chronic Workload Ratio, charge aiguë / charge chronique) {D.read_acwr(row['acwr'])}",
+                 f"Point clé : monotonie sur 7 jours {D.read_monotony(row['monotony'])}",
+                 f"Séances sur la période ({data['days']} jours) : {num(row['sessions'])}",
+                 f"Distance totale : {num(row['distance_km'])} km",
+                 f"RPE moyen : {num(row['avg_rpe'])} sur 10 (effort perçu ; FootPerf ne définit pas de RPE anormal)"]
+        table = {"columns": ["Indicateur", "Valeur", "Lecture"],
+                 "rows": [["Charge aiguë (7 j, UA)", row["acute_load"], "somme des sRPE des 7 derniers jours"],
+                          ["Charge chronique (UA / semaine)", row["chronic_load"], "moyenne hebdomadaire sur 28 jours"],
+                          ["ACWR", row["acwr"], ACWR_LABELS.get(row["acwr_zone"] or "", "non calculé")],
+                          ["Monotonie (7 j)", row["monotony"], "élevée" if (row["monotony"] or 0) > D.MONOTONY_HIGH else "non élevée (≤ 2)" if row["monotony"] is not None else "non calculée"],
+                          ["Séances", row["sessions"], f"{data['days']} derniers jours"]]}
+        return result("training", "Charge d'entraînement", facts, table=table, notes=data["rules"][:2], exact_only=True,
+                      sources=["Séances, présences et RPE"], subject=row["name"])
     z, s = data["zones"], data["summary"]
     facts = [f"Période : {data['days']} derniers jours, {len(rows)} joueurs",
              f"Séances sur les {data['days']} derniers jours : {num(s['sessions'])}", f"Distance totale sur la période : {num(s['total_distance_km'])} km",
@@ -381,6 +421,12 @@ def training(db: Session, access: AssistantAccess, player: Player | None = None,
                         f"{ACWR_LABELS.get(top[0]['acwr_zone'] or '', 'zone inconnue')})")
     for r in top:
         facts.append(f"{r['name']} : ACWR {num(r['acwr'], 2)}, zone « {ACWR_LABELS.get(r['acwr_zone'] or '', 'inconnue')} »")
+    monos = [r["monotony"] for r in rows if r.get("monotony") is not None]
+    if monos:
+        above = sorted((r for r in rows if (r.get("monotony") or 0) > D.MONOTONY_HIGH), key=lambda r: -r["monotony"])
+        facts.append(f"Point clé : monotonie sur 7 jours calculée pour {len(monos)} joueur(s), de {num(min(monos), 2)} à {num(max(monos), 2)} ; "
+                     + (f"au-dessus du seuil de 2 (monotonie élevée) : " + ", ".join(f"{r['name']} ({num(r['monotony'], 2)})" for r in above)
+                        if above else "aucun joueur au-dessus du seuil de 2 (pas de monotonie élevée)"))
     weekly = data["weekly"]
     chart = {"type": "bar", "title": "Charge hebdomadaire de l'effectif (UA)", "categories": [day(w["week"])[:5] for w in weekly],
              "series": [{"name": "Charge", "data": [w["load"] for w in weekly]}]}
@@ -532,22 +578,34 @@ def advice(db: Session, access: AssistantAccess, player: Player, **_: Any) -> di
 
 # ------------------------------------------------------------------ STAFF : equipe
 def attention(db: Session, access: AssistantAccess, **_: Any) -> dict:
+    """Joueurs a suivre : chaque joueur recoit le niveau de son alerte la plus prioritaire (un joueur peut avoir
+    plusieurs alertes de niveaux differents) ; nombre de joueurs et nombre d'alertes sont distingues."""
     data = staff_analytics.alerts(db, access.staff)
     items = [a for a in data["items"] if a["level"] in ("critical", "attention")]
-    crit = sorted({a["player_name"] for a in items if a["level"] == "critical" and a["player_name"]})
-    att = sorted({a["player_name"] for a in items if a["level"] == "attention" and a["player_name"]})
-    facts = [f"Point clé : niveau prioritaire : {', '.join(crit) if crit else 'aucun joueur'} ; niveau attention (non prioritaire) : "
-             f"{', '.join(att) if att else 'aucun joueur'}",
-             f"Alertes : {data['counts']['critical']} au niveau prioritaire, {data['counts']['attention']} au niveau attention, "
-             f"{data['counts']['info']} au niveau information"]
-    for a in items[:10]:
-        facts.append(f"{a['player_name'] or 'Équipe'} : {a['title']} ({a['detail']}, règle {a['rule']}, niveau {LEVEL_LABELS[a['level']]})")
+    rank = {"critical": 0, "attention": 1}
+    by_player: dict[str, list[dict]] = {}
+    for a in items:
+        by_player.setdefault(a["player_name"] or "Équipe", []).append(a)
+    players = sorted(by_player.items(), key=lambda kv: (min(rank[a["level"]] for a in kv[1]), kv[0]))
+    top = {name: min((a["level"] for a in alerts), key=rank.get) for name, alerts in players}
+    crit = [n for n, lvl in top.items() if lvl == "critical"]
+    att = [n for n, lvl in top.items() if lvl == "attention"]
+    facts = [f"Point clé : {len(players)} joueur(s) à suivre, classés selon leur alerte la plus prioritaire — niveau prioritaire : "
+             f"{', '.join(crit) if crit else 'aucun joueur'} ; niveau attention : {', '.join(att) if att else 'aucun joueur'}",
+             f"Alertes (un joueur peut en avoir plusieurs) : {data['counts']['critical']} au niveau prioritaire, {data['counts']['attention']} "
+             f"au niveau attention, {data['counts']['info']} au niveau information"]
+    rows = []
+    for name, alerts in players[:12]:
+        alerts = sorted(alerts, key=lambda a: rank[a["level"]])
+        facts.append(f"{name} (niveau global {LEVEL_LABELS[top[name]]}) : " + " ; ".join(
+            f"{a['title']} ({a['detail']}, règle {a['rule']}, {LEVEL_LABELS[a['level']]})" for a in alerts))
+        rows.append([name, LEVEL_LABELS[top[name]], len(alerts), " ; ".join(f"{a['title']} ({LEVEL_LABELS[a['level']]})" for a in alerts)])
     if not items:
         facts.append("Aucun joueur au niveau prioritaire ou attention selon les règles de votre profil.")
-    return result("attention", "Joueurs à suivre", facts, status="ok",
-                  table={"columns": ["Joueur", "Niveau", "Signal", "Détail"],
-                         "rows": [[a["player_name"], LEVEL_LABELS[a["level"]], a["title"], a["detail"]] for a in items[:10]]} if items else None,
-                  notes=["Règles documentées de l'espace STAFF, filtrées selon votre profil ; aucune décision automatique."],
+    return result("attention", "Joueurs à suivre", facts, status="ok", exact_only=True,
+                  table={"columns": ["Joueur", "Niveau global", "Alertes", "Signaux"], "rows": rows} if rows else None,
+                  notes=["Niveau global = alerte la plus prioritaire du joueur. Règles documentées de l'espace STAFF, filtrées selon votre profil ; "
+                         "aucune décision automatique."],
                   sources=["Alertes de l'espace STAFF (charge, bien-être, disponibilité selon le profil)"])
 
 
@@ -706,6 +764,8 @@ def allowed_tools(access: AssistantAccess) -> list[Tool]:
             continue
         if tool.name in ("ai_results", "recommendations") and not ai_service.allowed_modules(access.ai_capabilities):
             continue
+        if tool.name in MEDICAL_DATES_TOOLS and not (access.role == "staff" and access.staff.can(Capability.VIEW_MEDICAL)):
+            continue  # dates de retour enregistrees : capacite applicative view_medical requise (staff medical)
         out.append(tool)
     return out
 
@@ -722,6 +782,15 @@ def forbidden_reason(access: AssistantAccess, name: str) -> str | None:
                 "(douleurs, fatigue, sommeil) : seuls des agrégats sans nom sont disponibles.")
     if access.role == "admin":
         return "L'assistant ADMIN fournit des agrégats de la plateforme ; consultez la fiche joueur pour le détail autorisé."
+    if name in MEDICAL_DATES_TOOLS:
+        return ("Les échéances de retour enregistrées dans le suivi médical sont réservées au staff médical. "
+                "La disponibilité partageable (indisponible ou non, avec les dates) reste consultable.")
+    if access.role == "staff" and PERF in tool.capabilities and PERF not in access.capabilities:
+        return ("Les indicateurs de performance (IPG, classements, statistiques de match, comparaisons) ne sont pas accessibles "
+                "à votre profil.")
+    if access.role == "staff" and (LOAD in tool.capabilities or WELL in tool.capabilities):
+        return ("Les données individuelles de charge et de bien-être ne sont pas accessibles à votre profil "
+                "(seuls les profils entraîneur, préparateur physique et médical y ont accès).")
     if access.role == "player":
         if name == "compare":
             return ("La comparaison entre deux joueurs est réservée au staff. Je peux comparer vos propres matchs "

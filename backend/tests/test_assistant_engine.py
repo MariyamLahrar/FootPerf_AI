@@ -191,3 +191,89 @@ def test_guard_rejects_semantic_contradictions():
     assert guard.check("Le graphique n'est pas disponible.", src, has_chart=True)["semantic"]
     assert guard.check("Son xG atteint 62,1 %.", src)["semantic"]
     assert guard.dedupe_sentences("IPG en baisse.\nIPG en baisse.\nFin.") == "IPG en baisse.\nFin."
+
+
+# ------------------------------------------------------------------ corrections apres les tests manuels (etape 15)
+def test_manual_campaign_routing_is_fixed():
+    """Questions des tests manuels : joueur cible, equipes comparees, echeances, definitions, suivis, demandes mixtes."""
+    q = ask("Analyse les signaux de fatigue et de récupération de Nabil Amrani.")
+    assert q.tools == ["player_recovery"] and [p.last_name for p in q.players] == ["Amrani"]
+    q = ask("Compare les Seniors et les U19 en décembre 2026")
+    assert q.tools == ["compare_teams"] and q.args["team_ids"] == [TEAMS[0][0], TEAMS[1][0]]
+    assert q.args["periods"][0].start == date(2026, 12, 1)
+    assert ask("Quels joueurs ont une date de retour au jeu dépassée ?").tools == ["return_dates"]
+    assert ask("Nabil Amrani peut-il reprendre la compétition ?").kind == "medical"  # decision : toujours refusee
+    assert ask("Quelle est sa probabilité de blessure ?").kind == "medical"
+    assert ask("Qu'est-ce que l'ACWR ?").tools == ["definition"]
+    q = ask("Comment puis-je améliorer cet indicateur ?", previous=["Quels sont les points forts de Nabil Amrani ?"])
+    assert q.tools == ["improve"] and q.players[0].last_name == "Amrani"
+    assert ask("Analyse Nabil Amrani").tools == ["ipg", "strengths"]
+    assert ask("Donne-moi le bien-être et le classement IPG de Nabil Amrani").tools == ["ranking", "player_recovery"]
+    q = U.understand("Explique les quatre modules IA", "admin", candidates=[], teams=[], today=TODAY)
+    assert q.tools == ["ai_modules"] and q.args["technical"] is False
+    q = U.understand("Quels sont les détails techniques des modules IA ?", "admin", candidates=[], teams=[], today=TODAY)
+    assert q.args["technical"] is True
+
+
+def test_individual_recovery_is_limited_to_the_player_and_never_medical(api, ai_world):
+    body = chat(api, ai_world, "medical", "Analyse les signaux de fatigue et de récupération de Nadia Joueuse")
+    assert body["tool"] == "player_recovery" and body["mode"] == "structured"
+    answer = body["answer"]
+    assert "Nadia Joueuse" in answer and "Samir" not in answer and "Rival" not in answer
+    assert "sur 25" in answer and "sur 5" in answer and "Sommeil" not in answer.split("\n")[0]
+    assert "diagnostic" in answer.lower() and "SECRET" not in answer
+    body = chat(api, ai_world, "analyst", "Analyse les signaux de fatigue de Nadia Joueuse")
+    assert body["results"][0]["status"] == "forbidden" and "charge et de bien-être" in body["answer"]
+
+
+def test_load_readings_use_documented_thresholds(api, ai_world):
+    body = chat(api, ai_world, "physical", "Quelle est la charge de Nadia Joueuse ? Sa monotonie est-elle élevée ?")
+    assert "Acute:Chronic Workload Ratio" in body["answer"] and "seuil de 2" in body["answer"]
+    body = chat(api, ai_world, "physical", "Qu'est-ce que la monotonie ?")
+    assert body["tool"] == "definition" and "supérieure à 2" in body["answer"]
+
+
+def test_return_dates_are_readable_by_medical_staff_only(api, ai_world):
+    body = chat(api, ai_world, "medical", "Quels joueurs ont une date de retour au jeu dépassée ?")
+    assert body["tool"] == "return_dates" and body["results"][0]["status"] == "ok"
+    assert "ne signifie pas que le joueur est apte" in body["answer"]
+    assert "cheville" not in body["answer"] and "Entorse" not in body["answer"]  # dates et statut seulement
+    for who in ("coach", "analyst", "admin"):
+        body = chat(api, ai_world, who, "Quels joueurs ont une date de retour au jeu dépassée ?")
+        assert body["results"][0]["status"] == "forbidden" or body["kind"] == "medical", who
+
+
+def test_admin_compares_teams_and_staff_alerts_have_one_level_per_player(api, ai_world):
+    body = chat(api, ai_world, "admin", "Compare les résultats de Equipe A et Equipe B en décembre 2026")
+    assert body["tool"] == "compare_teams" and body["results"][0]["status"] == "ok"
+    assert body["results"][0]["table"]["columns"][1:] == ["Equipe A", "Equipe B"] and "Nadia" not in body["answer"]
+    body = chat(api, ai_world, "medical", "Quels joueurs nécessitent une attention particulière ?")
+    rows = (body["results"][0]["table"] or {}).get("rows") or []
+    names = [r[0] for r in rows]
+    assert len(names) == len(set(names))  # aucun joueur classe a deux niveaux
+    body = chat(api, ai_world, "admin", "Explique les quatre modules IA")
+    table = body["results"][0]["table"]
+    assert len(table["rows"]) == 4 and ".joblib" not in body["answer"] and "Vigilance" in table["rows"][2][0]
+    body = chat(api, ai_world, "admin", "Fais une synthèse globale de la plateforme")
+    assert "Disponibilité actuelle" in body["answer"] and "réalisée" in body["answer"]
+
+
+def test_player_comparison_is_deterministic_and_on_a_single_period(api, ai_world):
+    body = chat(api, ai_world, "coach", "Compare Nadia Joueuse et Samir Coequipier sur les 30 derniers jours")
+    assert body["tool"] == "compare" and body["mode"] == "structured"
+    assert "30 derniers jours" in body["answer"] and "aucune conclusion globale" in body["answer"]
+
+
+def test_guard_rejects_wrong_definitions_inverted_leaders_and_unbound_units():
+    from app.chatbot import guard
+
+    src = ("Point clé : monotonie sur 7 jours 0,41, inférieure ou égale au seuil de 2 : pas de monotonie élevée\n"
+           "Point clé : passes décisives — valeur la plus élevée pour Nabil Amrani (4 contre 3)\n"
+           "Point clé : buts — valeur la plus élevée pour Yassir Kettani (3 contre 2)\n"
+           "Point clé : points forts — Vitesse maximale (33,5 km/h, centile 100) ; dimension Technique (71,1 sur 100)")
+    assert "définition erronée de l'ACWR" in guard.check("L'ACWR (Activité Cardiopulmonaire Week-Relatif) est faible.", src)["semantic"]
+    assert "monotonie présentée comme élevée" in guard.check("La monotonie de 0,41 est élevée.", src)["semantic"]
+    assert guard.check("Yassir Kettani a plus de passes décisives que Nabil Amrani.", src)["semantic"]
+    assert guard.check("Son point faible est la technique (centile 71,1).", src)["semantic"]
+    ok = guard.check("Nabil Amrani a plus de passes décisives, Yassir Kettani marque plus de buts. Technique : 71,1 sur 100.", src)
+    assert ok["ok"], ok

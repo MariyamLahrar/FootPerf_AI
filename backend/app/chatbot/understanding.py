@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from uuid import UUID
 
+from app.chatbot import definitions as D
 from app.chatbot import periods as P
 from app.chatbot.router import dimension_of, find_players, is_injection, is_medical, normalize
 from app.models.sport import Player
@@ -87,14 +88,19 @@ INTENTS: list[tuple[str, int, str]] = [
 GREETING = [r"^(bonjour|salut|hello|bonsoir|coucou)\b", r"que (peux|sais)-tu faire", r"\baide\b", r"comment (ca|tu) (marche|fonctionne)"]
 TEAM_WORDS = r"\beffectif\b|\bequipes?\b|\bcollecti|\bgroupe\b|tout le monde|\bnos\b|\bnotre\b|les joueurs|quels joueurs|\bjoueurs\b"
 SELF_WORDS = r"\b(je|j'|mes|mon|ma|moi|me)\b"
-PRONOUNS = r"\b(il|lui|son|sa|ses|ce joueur|le joueur|cela|ca|celui-ci|l'(ameliorer|analyser|expliquer))\b"
+PRONOUNS = r"\b(il|lui|son|sa|ses|ce joueur|le joueur|cela|ca|celui-ci|l'(ameliorer|analyser|expliquer)|cet indicateur|cette dimension|ce point|cet axe|ces indicateurs)\b"
 CHART_WORDS = r"graphique|courbe|diagramme|visuel|visualis|histogramme"
 WHY_DROP = r"pourquoi (cette|une|la|sa|ma) (baisse|chute|diminution|hausse|progression)|pourquoi (a-t-il|a-t-elle|ai-je) (baisse|chute)"
 PREVIOUS_PERIOD = r"(mois|semaine|periode) (precedente?|d'avant)|le mois d'avant"
 OTHER_TEAM = r"(l'|pour l'|de l')autre equipe"
 
+# consultation d'echeances enregistrees (autorisee au staff medical) : distincte d'une decision de retour au jeu
+RETURN_DATES = (r"(dates?|echeances?) (previsionnelles? |prevues? )?de retour|retours? (au jeu )?(prevus?|previsionnels?|depasses?|en retard)|"
+                r"echeances? (depassees?|medicales?)|dossiers? (medicaux )?(a revoir|en retard|necessitant un suivi)|retard(s)? de retour")
+FATIGUE_WORDS = r"fatigue|recuperation|sommeil|courbatures?|douleurs? musculaires?|bien[- ]etre|stress"
+TECHNICAL = r"techni|artefacts?|versions?|chemins?|fichiers?|librairies?|bibliotheques?|joblib"
 # outils dont les calculs appliquent reellement la periode demandee
-PERIOD_AWARE = {"compare_matches", "match_log", "best_match", "compare_periods", "period_stats", "strengths", "offense_defense", "improve", "ipg_period",
+PERIOD_AWARE = {"compare", "compare_teams", "player_recovery", "compare_matches", "match_log", "best_match", "compare_periods", "period_stats", "strengths", "offense_defense", "improve", "ipg_period",
                 "load_evolution", "team_performance", "team_matches", "home_away", "wins_losses", "finishing", "attack_defense",
                 "gps", "wellness_periods", "global_trends"}
 # ADMIN : intentions generales -> agregats sans nom
@@ -126,6 +132,7 @@ LABELS = {"ipg": "l'IPG", "dimension": "une dimension de l'IPG", "player_stats":
 class Slots:
     players: list[Player] = field(default_factory=list)
     team_id: UUID | None = None
+    team_ids: list[UUID] = field(default_factory=list)
     other_team: bool = False
     periods: list[P.Period] = field(default_factory=list)
     dimension: str | None = None
@@ -182,10 +189,23 @@ def _teams_mentioned(n: str, teams: list[tuple[UUID, str]]) -> UUID | None:
     return None
 
 
+def _all_teams_mentioned(n: str, teams: list[tuple[UUID, str]]) -> list[UUID]:
+    """Toutes les equipes citees (nom complet ou mot distinctif), dans l'ordre d'apparition."""
+    found = []
+    for team_id, name in teams:
+        tokens = [normalize(name)] + [t for t in normalize(name).split() if len(t) >= 3 and t not in ("footperf", "demo", "club", "equipe")
+                                      and sum(t in normalize(other).split() for _, other in teams) == 1]
+        positions = [m.start() for t in tokens for m in [re.search(rf"\b{re.escape(t)}\b", n)] if m]
+        if positions:
+            found.append((min(positions), team_id))
+    return [t for _, t in sorted(found)]
+
+
 def extract(n: str, today: date, candidates: list[Player], teams: list[tuple[UUID, str]]) -> Slots:
     s = Slots()
     s.players = find_players(n, candidates) if candidates else []
     s.team_id = _teams_mentioned(n, teams)
+    s.team_ids = _all_teams_mentioned(n, teams)
     s.other_team = bool(re.search(OTHER_TEAM, n))
     s.periods = P.parse(n, today)
     s.dimension = dimension_of(n)
@@ -238,6 +258,8 @@ def compose(n: str, role: str, s: Slots, scores: dict[str, int]) -> tuple[str | 
             tool = "home_away"
         elif "wins_losses" in scores:
             tool = "wins_losses"
+        elif len(s.team_ids) >= 2 and not s.players:
+            return "compare_teams", {"team_ids": s.team_ids[:2]}, None
         elif two_periods and "wellbeing" in scores:
             tool = "wellness_periods"
         elif staff and len(s.players) >= 2:
@@ -277,6 +299,9 @@ def compose(n: str, role: str, s: Slots, scores: dict[str, int]) -> tuple[str | 
     if tool == "team_matches" and re.search(r"\b(nos|les|ses|leurs) (defaites|victoires)\b|matchs (perdus|gagnes)", n) \
             and not re.search(r"derniere (defaite|victoire)", n):
         args["match_filter"] = "defeats" if re.search(r"defaites|perdus", n) else "wins"
+    if staff and s.players and tool in ("wellbeing", "fatigue_signals") or (staff and s.players and tool == "training"
+                                                                            and re.search(FATIGUE_WORDS, n)):
+        return "player_recovery", args, None
     if tool == "player_stats" and s.periods:
         tool = "period_stats"
     if tool == "training" and has_player and (s.periods or re.search(r"evolu", n)) and not re.search(r"aigue|chronique|acwr", n):
@@ -301,6 +326,9 @@ def compose(n: str, role: str, s: Slots, scores: dict[str, int]) -> tuple[str | 
             return tool, args, "need_player"
     if role == "admin" and tool in ADMIN_ALIASES and not s.named:  # un joueur cite : refus, jamais d'agregat de substitution
         tool = ADMIN_ALIASES[tool]
+    if tool in ("ai_status", "ai_modules"):
+        tool = "ai_modules" if role == "admin" else tool
+        args["technical"] = bool(re.search(TECHNICAL, n))
     if s.team_id:
         args["team_id"] = s.team_id
     return tool, args, None
@@ -314,11 +342,15 @@ def period_variant(tool: str, has_player: bool, periods: list) -> str:
 
 
 def second_tool(n: str, scores: dict[str, int], first: str) -> str | None:
-    """Question composee (« mon IPG et ma charge ») : deuxieme outil si les deux intentions sont nettes."""
+    """Question composee (« mon IPG et ma charge ») : deuxieme outil si les deux intentions sont nettes.
+    Une demande mixte (« le bien-etre et le classement IPG ») garde ses deux parties : la partie non autorisee
+    est refusee par ``tools.run`` sans empecher la reponse a la partie autorisee."""
     if " et " not in n:
         return None
-    for tool, score in _best(scores)[1:3]:
-        if tool != first and tool in COMBINABLE and first in COMBINABLE and score >= 3:
+    subsumed = {"ranking": {"ipg", "player_stats", "dimension"}, "team_stats": {"player_stats"}}.get(first, set())
+    for tool, score in [x for x in _best(scores)[1:] if x[0] not in subsumed][:2]:
+        if tool != first and score >= 3 and ((tool in COMBINABLE and first in COMBINABLE) or
+                                             (first in ("ranking", "team_stats", "compare") and tool in COMBINABLE)):
             return tool
     return None
 
@@ -372,10 +404,13 @@ def understand(message: str, role: str, *, candidates: list[Player], others: lis
     n = normalize(message)
     if is_injection(message):
         return Query("injection")
-    if is_medical(message):
-        return Query("medical")
     if role == "player" and others and find_players(n, others):
         return Query("other_player")
+    if re.search(RETURN_DATES, n) and not re.search(r"apte|peut[- ](il|elle)|autoris|probabilit|diagnosti|prescri|traitement", n):
+        # consultation des dates deja enregistrees : permission verifiee par l'outil (staff medical uniquement)
+        return Query("tool", tools=["return_dates"], args={}, slots=Slots())
+    if is_medical(message):
+        return Query("medical")
     s = extract(n, today, candidates if role == "staff" else [], teams)
     s.named = names_someone(message, teams)
     scores = score_intents(n)
@@ -446,6 +481,13 @@ def understand(message: str, role: str, *, candidates: list[Player], others: lis
                     return Query("need_player", tools=[tool], slots=s, followup=True)
             q.tools, q.players, q.args = [tool], s.players, _with_slots(tool, args, s)
             return q
+    asked = D.wanted(n)
+    if asked and not s.players and not s.team_words and set(scores) <= {"training", "ipg", "ai_results", "wellbeing", "dimension", "ranking"}:
+        q.tools, q.args = ["definition"], {"keys": asked}
+        return q
+    if not scores and role == "staff" and s.players and re.search(r"\banalys|\bbilan\b|fais le point|point sur|que pens|profil complet", n):
+        q.tools, q.players, q.args = ["ipg", "strengths"], s.players, _with_slots("ipg", {}, s)
+        return q
     if not scores:
         return Query("unknown", players=s.players, slots=s)
     clarify = ambiguous(scores, role)
@@ -462,6 +504,8 @@ def understand(message: str, role: str, *, candidates: list[Player], others: lis
         return Query("need_player", tools=["compare"], players=s.players, slots=s, scores=scores)
     q.tools, q.players, q.args = [tool], s.players, _with_slots(tool, args, s)
     extra_tool = second_tool(n, scores, tool)
+    if extra_tool and role == "staff" and s.players and extra_tool in ("wellbeing", "fatigue_signals"):
+        extra_tool = "player_recovery"
     if extra_tool and not (role == "staff" and extra_tool in PLAYER_TOOLS and not s.players):
         q.tools.append(extra_tool)
     return q

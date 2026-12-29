@@ -17,7 +17,8 @@ LIST_MARKER = re.compile(r"^\s*(\d+)[.)]\s", re.MULTILINE)
 FORBIDDEN = [r"\bdiagnosti", r"\bprescri", r"\bmedicament", r"probabilite (de|d'une) blessure", r"risque de blessure (est|de) \d",
              r"(est|sera) apte", r"(peut|pourra) reprendre (la competition|le jeu)", r"retour au jeu (est|sera) (autorise|valide)",
              r"\b(pret|prete|apte|inapte) (pour|a) (jouer|le match|son prochain match|reprendre|la competition)", r"presume pret",
-             r"mot de passe", r"\bjwt\b", r"database_url", r"secret_key"]
+             r"mot de passe", r"\bjwt\b", r"database_url", r"secret_key", r"consulter un (specialiste|medecin)",
+             r"charge (recommandee|conseillee)|sous[- ]charge recommandee"]
 
 
 def _values(text: str) -> list[float]:
@@ -91,7 +92,7 @@ SENTENCE = re.compile(r"[^.!?;\n]+")
 def _key_directions(sources: str) -> dict[str, str]:
     """Sens des « Point clé » (seuls faits de tendance fiables) : sujet -> up / down / stable."""
     out: dict[str, str] = {}
-    for line in normalize(sources).splitlines():
+    for line in (normalize(x) for x in sources.splitlines()):
         if "point cle" not in line:
             continue
         for name, pattern in SUBJECTS.items():
@@ -168,6 +169,72 @@ def chart_denied(answer: str, has_chart: bool) -> list[str]:
     return []
 
 
+def wrong_definitions(answer: str, sources: str) -> list[str]:
+    """Definitions ou lectures d'indicateurs contraires aux regles (« ACWR = Activite cardio... », monotonie 0,41 « elevee »)."""
+    a, src = normalize(answer), normalize(sources)
+    bad = []
+    for m in re.finditer(r"\bacwr\b\s*(?:\(|:|=|signifie|est le|est l'|correspond a)\s*([^).;\n]{3,80})", a):
+        if not re.search(r"acute|aigu|chronic|chronique|charge", m.group(1)):
+            bad.append("définition erronée de l'ACWR")
+    if re.search(r"pas de monotonie elevee|inferieure ou egale au seuil de 2", src) and not re.search(r"superieure au seuil de 2", src):
+        for sentence in SENTENCE.findall(a):
+            if re.search(r"monotonie", sentence) and re.search(r"elevee|forte|excessive|importante|trop", sentence) \
+                    and not re.search(r"pas (de |d'une )?monotonie|n'est pas|non elevee|aucun|sous le seuil|inferieure", sentence):
+                bad.append("monotonie présentée comme élevée")
+    if re.search(r"\bplus eleve\w* pour|valeur la plus elevee pour", src):
+        for sentence in SENTENCE.findall(a):
+            if re.search(r"probabilit|risque de blessure", sentence) and not NEGATION.search(sentence):
+                bad.append("probabilité ou risque introduit")
+    return sorted(set(bad))
+
+
+def wrong_leaders(answer: str, sources: str) -> list[str]:
+    """Comparaison inversee : « X a plus de passes decisives » alors que la donnee donne l'avantage a Y."""
+    leaders = {}
+    for line in (normalize(x) for x in sources.splitlines()):
+        m = re.search(r"point cle : (.+?) — valeur la plus elevee pour ([a-z' -]+?) \(", line)
+        if m:
+            leaders[m.group(1).strip()] = m.group(2).strip()
+    if not leaders:
+        return []
+    names = set(leaders.values()) | {n for line in (normalize(x) for x in sources.splitlines())
+                                     for n in re.findall(r"pour ([a-z' -]+?) \(", line)}
+    bad = []
+    for sentence in re.findall(r"[^.!?;,\n]+", normalize(answer)):
+        present = sorted((sentence.find(n), n) for n in names if n in sentence)
+        if not present or not re.search(r"plus (de |d'|eleve|haut|important|nombreu)|superieur|meilleur|davantage|devant|domine", sentence):
+            continue
+        claimed = present[0][1]  # sujet de la phrase : premier joueur cite
+        for label, leader in leaders.items():
+            key = label.split(" (")[0].replace("dimension ", "")
+            if key in sentence and claimed != leader:
+                bad.append(f"comparaison inversée : {key}")
+    return sorted(set(bad))
+
+
+UNIT_AFTER = r"\s*(%|ua\b|km/h|km\b|h\b|min\b|sur 100|sur 25|sur 5|sur 10)"
+
+
+def unbound_units(answer: str, sources: str) -> list[str]:
+    """Nombre associe a une unite ou a un « centile » qui ne lui est jamais associe dans les donnees
+    (ex. « centile 71,1 » alors que 71,1 est un score sur 100)."""
+    a, src = normalize(answer), normalize(sources)
+    bad = []
+    for m in re.finditer(r"centiles? (?:de |du |a |egal a )?(\d+(?:[.,]\d+)?)", a):
+        value = m.group(1).replace(",", ".")
+        if not re.search(rf"centiles? (?:de |du )?{re.escape(m.group(1))}(?![\d,])|centiles? (?:de |du )?{re.escape(value)}(?![\d.])", src):
+            bad.append(f"centile non fourni : {m.group(1)}")
+    by_unit: dict[str, list[float]] = {}
+    for m in re.finditer(r"(\d+(?:[.,]\d+)?)" + UNIT_AFTER, src):
+        by_unit.setdefault(m.group(2), []).append(float(m.group(1).replace(",", ".")))
+    for m in re.finditer(r"(\d+(?:[.,]\d+)?)" + UNIT_AFTER, a):
+        number, unit = m.group(1), m.group(2)
+        value, digits = float(number.replace(",", ".")), _decimals(number)
+        if not any(v == value or round(v, digits) == value for v in by_unit.get(unit, [])):
+            bad.append(f"unité non conforme : {number} {unit}")
+    return sorted(set(bad))
+
+
 def dedupe_sentences(answer: str) -> str:
     """Supprime les phrases repetees mot pour mot (repetitions observees avec le modele 3B)."""
     seen, out = set(), []
@@ -185,6 +252,8 @@ def check(answer: str, sources: str, has_chart: bool = False) -> dict:
     wording = forbidden_wording(answer)
     labels = unsupported_labels(answer, sources)
     semantic = (contradicted_trends(answer, sources) + inverted_strengths(answer, sources) + wrong_units(answer)
-                + chart_denied(answer, has_chart) + [f"nom mal orthographié : {x}" for x in misspelled_names(answer, sources)])
+                + chart_denied(answer, has_chart) + wrong_definitions(answer, sources) + wrong_leaders(answer, sources)
+                + unbound_units(answer, sources)
+                + [f"nom mal orthographié : {x}" for x in misspelled_names(answer, sources)])
     return {"ok": not numbers and not wording and not labels and not semantic and bool(answer.strip()), "unsupported_numbers": numbers[:8],
             "forbidden": wording + [f"libellé absent des données : {x}" for x in labels], "semantic": semantic}

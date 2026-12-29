@@ -171,8 +171,10 @@ def test_collective_aggregates_are_answered_exactly_without_the_model(api, ai_wo
         body = chat(api, ai_world, "coach", question, use_llm=True)
         assert body["mode"] == "structured" and body["results"] and "répartition ACWR" in body["answer"]
     assert not captured
+    # charge individuelle (etape 15) : lecture deterministe des seuils (contresens du modele 3B : « 7 seances par semaine »,
+    # « sous-charge recommandee », ACWR mal developpe)
     body = chat(api, ai_world, "coach", "Quelle est la charge de Samir Coequipier ?", use_llm=True)
-    assert body["mode"] == "llm" and len(captured) == 1  # charge individuelle : redigee par le modele
+    assert body["mode"] == "structured" and not captured and "Acute:Chronic Workload Ratio" in body["answer"]
 
 
 def test_invented_answer_is_replaced_by_structured_facts(api, ai_world, monkeypatch):

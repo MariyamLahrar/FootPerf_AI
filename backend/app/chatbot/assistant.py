@@ -20,10 +20,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.chatbot import guard, llm, router, tools, understanding
+from app.chatbot import definitions, guard, llm, router, tools, understanding
 from app.chatbot.access import AssistantAccess
 from app.core.errors import AppError
-from app.models.sport import Player, RecordStatus, Team
+from app.models.sport import Player, RecordStatus, Team, TeamStatus
 
 logger = logging.getLogger("footperf.assistant")
 
@@ -149,6 +149,9 @@ def _names_someone(message: str) -> bool:
 
 
 def _teams(db: Session, access: AssistantAccess) -> list[tuple]:
+    """Equipes citables : equipes affectees (STAFF) ou equipes actives (ADMIN, agregats d'equipe uniquement)."""
+    if access.role == "admin":
+        return [(t.id, t.name) for t in db.scalars(select(Team).where(Team.status == TeamStatus.ACTIVE).order_by(Team.name))]
     if access.role != "staff" or not access.team_ids:
         return []
     return [(t.id, t.name) for t in db.scalars(select(Team).where(Team.id.in_(list(access.team_ids))).order_by(Team.name))]
@@ -230,6 +233,12 @@ def prepare(db: Session, access: AssistantAccess, message: str, history: list[st
             results += [_run(db, access, name, players, {**args, "periods": [p]}) for p in args["periods"][:2]]
         else:
             results.append(_run(db, access, name, players, args))
+    # definitions demandees en meme temps qu'une analyse (« explique l'ACWR de l'effectif ») : source centralisee
+    asked = [k for k in definitions.wanted(router.normalize(message)) if "definition" not in names]
+    for res in results:
+        if asked and res["status"] == "ok":
+            res["facts"][0:0] = [definitions.fact(k) for k in asked]
+            break
     out.update(route=route, tool=names[0], tools=names[:2], results=results)
     if all(r["status"] in ("forbidden", "empty") for r in results):
         out["answer"] = structured_answer(results)
@@ -264,7 +273,7 @@ def structured_answer(results: list[dict]) -> str:
             parts.append(res["facts"][0])
             continue
         parts.append(f"**{res['title']}** (données au {res['as_of']}) :")
-        parts += [f"- {f}" for f in res["facts"][:12]]
+        parts += [f"- {f.removeprefix('Point clé : ')}" for f in res["facts"][:12]]
         if res["notes"]:
             parts.append("_" + " ".join(n for n in res["notes"] if n) + "_")
     return "\n".join(parts)
@@ -296,7 +305,8 @@ def respond(db: Session, access: AssistantAccess, message: str, history: list[st
         yield {"type": "done", "answer": prepared["answer"], "mode": "rules", "guard": None,
                "timings": {"prepare_ms": prepare_ms, "total_ms": round((time.monotonic() - started) * 1000)}}
         return
-    if not use_llm or (results and all(r.get("exact_only") for r in results)):
+    usable = [r for r in results if r["status"] != "forbidden"]
+    if not use_llm or (usable and all(r.get("exact_only") for r in usable)):
         yield {**meta, "mode": "structured"}
         yield {"type": "done", "answer": structured_answer(results), "mode": "structured", "guard": None,
                "timings": {"prepare_ms": prepare_ms, "total_ms": round((time.monotonic() - started) * 1000)}}

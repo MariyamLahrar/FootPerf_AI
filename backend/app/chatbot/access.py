@@ -8,7 +8,8 @@ Aucune information d'autorisation ne vient du message ni de l'historique envoyes
 | COACH                | matrice PROFILE_CAPABILITIES (perf, charge, bien-etre)                  | equipes affectees    |
 | PHYSICAL_TRAINER     | idem (commentaires des questionnaires jamais transmis au modele)        | equipes affectees    |
 | PERFORMANCE_ANALYST  | performance uniquement                                                  | equipes affectees    |
-| MEDICAL              | charge et bien-etre (dossiers medicaux non traites par le chatbot)      | equipes affectees    |
+| MEDICAL              | charge et bien-etre ; echeances de retour enregistrees (dates et statut | equipes affectees    |
+|                      | seulement, via ``view_medical`` applicatif ; ni type, ni zone, ni notes)|                      |
 | ADMIN                | agregats operationnels ; ni bien-etre (douleurs declarees), ni medical  | plateforme, sans nom |
 
 Refus par defaut : l'ADMIN dispose de ``view_wellness`` dans l'application, mais aucun document du depot
