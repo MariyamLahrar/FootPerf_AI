@@ -326,6 +326,15 @@ Avant toute intervention : sauvegarde `footperf_ai_20261229_105516.dump` vérifi
 | 14.5 A Isolation des conversations par identité (bug critique) | Corrigé, tests navigateur à faire |
 | 14.2 A Bouton « Renseigner » du RPE | Corrigé (ouvre le formulaire de la séance la plus ancienne en attente) ; test du parcours |
 | 14.2 B Questionnaires : lectures bornées à la date du jour | Corrigé ; test d'une ligne datée dans le futur |
+| 14.7 Confidentialité ADMIN (bien-être individuel) | Corrigé : `VIEW_WELLNESS` retiré de l'ADMIN (vigilance, écarts de fatigue, dimension bien-être, assistant) ; seuls des comptages anonymes restent |
+| 14.5 B–F Compréhension des questions | `chatbot/understanding.py` : intentions pondérées, paramètres (joueurs, équipe, poste, période, dimension, indicateur, critère, top N), questions de suivi, clarification ; comparaison personnelle du joueur autorisée |
+| 14.5 C Périodes | `chatbot/periods.py` : périodes réellement appliquées ; période demandée et période couverte affichées ; « non applicable » signalé quand une analyse a une fenêtre fixe |
+| 14.5 D Analyses football | `chatbot/analyses.py` : 33 analyses déterministes (match par match, meilleur match, comparaisons, points forts, classements à critère explicite, domicile / extérieur, efficacité, composition indicative, GPS, charge, ADMIN agrégé) |
+| 14.5 G–H Cohérence et prudence | Contrôles sémantiques (tendance inversée, point fort / faiblesse, unités xG, nom mal orthographié, graphique « indisponible ») ; aucune hausse de charge conseillée en cas de douleurs ou fatigue élevées |
+| 14.5 I Formulations IA | Erreur absolue moyenne ≠ intervalle de confiance, distance ≠ probabilité, écart ≠ diagnostic ; messages ML accentués |
+| 14.3 Interface | « VERSION 0.2 » supprimé ; thèmes ECharts clair / sombre (axes, légendes, infobulles, radar) ; tableaux Markdown dans l'assistant ; priorités en français |
+| 14.4 Pages ADMIN | « Prédictions IA », « Alertes » et cloche de notifications ADMIN implémentées (services existants, agrégats sans nom) |
+| 14.6 Démonstration | `app.cli.seed_demo_history` : saison fictive pour la base de test uniquement (refus sur toute autre base) |
 
 ## Journal
 
