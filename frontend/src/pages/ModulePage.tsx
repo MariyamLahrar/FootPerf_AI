@@ -12,7 +12,7 @@ const moduleLabels: Record<string, string> = {
   matchs: "Matchs",
   entrainements: "Entraînements",
   performances: "Performances",
-  predictions: "Prédictions IA",
+  predictions: "Intelligence artificielle",
   alertes: "Alertes",
   rapports: "Rapports",
   parametres: "Paramètres",

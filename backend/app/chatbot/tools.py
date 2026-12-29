@@ -517,9 +517,10 @@ def ai_results(db: Session, access: AssistantAccess, player: Player, **_: Any) -
                 facts.append(f"Estimation de performance indisponible : {mod['message']}")
         elif name == "profile":
             if mod["available"]:
-                facts.append(f"Profil de jeu : {d['profile']}" + (" (joueur atypique, profil indicatif)" if mod["status"] == "atypical" else "")
-                             + " ; profil le plus proche parmi 3 profils de son poste (regroupement expérimental, frontières floues) : "
-                             "la distance au profil n'est pas une probabilité")
+                group = {"DF": "défenseurs", "MD": "milieux", "FW": "attaquants"}.get(d.get("role") or "", "son groupe de postes")
+                facts.append(f"Profil statistique le plus proche : « {d['profile']} »" + (" (joueur atypique, profil indicatif)" if mod["status"] == "atypical" else "")
+                             + f" ; nom d'un des 3 profils appris parmi les {group} (regroupement K-Means expérimental, frontières floues). "
+                             "Ce nom décrit un style statistique, pas le poste réel du joueur ; la distance au profil n'est pas une probabilité")
             else:
                 facts.append(f"Profil de jeu indisponible : {mod['message']}")
         elif name == "vigilance":

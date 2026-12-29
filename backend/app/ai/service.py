@@ -47,7 +47,7 @@ MODULE_SOURCES = {"performance": ("match_stats",), "profile": ("match_stats",),
 
 PERFORMANCE_LIMITS = [
     "Estimation expérimentale sur l'échelle PlayeRank (note sans unité, centrée près de 0) : ce n'est ni l'IPG ni une note sur 100.",
-    "Modèle appris sur des matchs professionnels masculins Wyscout 2017/18 : pouvoir explicatif faible (R² test 0,02, erreur absolue moyenne 0,0117).",
+    "Modèle appris sur des matchs professionnels masculins Wyscout 2017/18 : pouvoir explicatif faible (R² test 0,023).",
     "L'écart entre deux joueurs est souvent inférieur à l'erreur du modèle : ne pas classer les joueurs sur cette estimation.",
 ]
 PROFILE_LIMITS = [
@@ -181,7 +181,8 @@ def profile(db: Session, player: Player, computed_at: datetime) -> dict:
     history = data.match_history(db, player, before=computed_at, since=since)
     result = assign_profile(model, data.player_info(player)["position"], history)
     info = {"model_version": result["model_version"], "profiles": 9, "method": "K-Means k = 3 par poste"}
-    payload = {"role": result.get("role"), "matches": result.get("matches", 0), "minutes": result.get("minutes", 0),
+    payload = {"role": result.get("role"), "position": data.player_info(player)["position"],
+               "matches": result.get("matches", 0), "minutes": result.get("minutes", 0),
                "period_days": data.PROFILE_PERIOD_DAYS, "requirements": {"minutes": 900, "matches": 10},
                "warnings": result.get("warnings", [])}
     if result["status"] not in ("ok", "atypical"):

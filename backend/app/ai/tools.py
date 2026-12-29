@@ -98,6 +98,7 @@ def admin_overview(db: Session) -> dict:
     computed_at = service.now()
     players = list(db.scalars(select(Player).where(Player.status == RecordStatus.ACTIVE)))
     profiles, fatigue_levels, vigilance_levels = Counter(), Counter(), Counter()
+    profile_groups: dict[str, Counter] = {}
     statuses: dict[str, Counter] = {m: Counter() for m in ("profile", "fatigue", "vigilance")}
     for player in players:
         # agregats anonymes : seuls les comptages sortent de cette boucle (aucun nom, aucune equipe)
@@ -106,10 +107,13 @@ def admin_overview(db: Session) -> dict:
             statuses[name][module["status"]] += 1
         if mods["profile"]["available"]:
             profiles[mods["profile"]["data"]["profile"]] += 1
+            # groupe de postes du modele (DF / MD / FW) : le nom du profil decrit un style statistique dans ce groupe, pas un poste
+            group = mods["profile"]["data"].get("role") or "?"
+            profile_groups.setdefault(group, Counter())[mods["profile"]["data"]["profile"]] += 1
         if mods["fatigue"]["available"]:
             fatigue_levels[mods["fatigue"]["data"]["level"]] += 1
         if mods["vigilance"]["available"]:
             vigilance_levels[mods["vigilance"]["data"]["level"]] += 1
     return {"computed_at": computed_at.isoformat(timespec="seconds"), "status": ai_status(), "players_analysed": len(players),
-            "profiles": dict(profiles), "statuses": {k: dict(v) for k, v in statuses.items()},
+            "profiles": dict(profiles), "profile_groups": {k: dict(v) for k, v in profile_groups.items()}, "statuses": {k: dict(v) for k, v in statuses.items()},
             "fatigue_levels": dict(fatigue_levels), "vigilance_levels": dict(vigilance_levels)}

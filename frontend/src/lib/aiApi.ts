@@ -30,6 +30,7 @@ export interface PerformanceData {
 export interface ProfileTrait { variable: string; label: string; z: number; text: string; profile_mean: number | null }
 export interface ProfileData {
   role?: string | null;
+  position?: string | null;
   matches?: number;
   minutes?: number;
   period_days?: number;
@@ -129,6 +130,7 @@ export interface AiAdminOverview {
   status: { modules: Record<string, { artifact: string; present: boolean; loaded: boolean; error: string | null; load_seconds: number | null }>; versions: Record<string, string | null>; notes: string[] };
   players_analysed: number;
   profiles: Record<string, number>;
+  profile_groups?: Record<string, Record<string, number>>;
   statuses: Record<string, Record<string, number>>;
   fatigue_levels: Record<string, number>;
   vigilance_levels: Record<string, number>;

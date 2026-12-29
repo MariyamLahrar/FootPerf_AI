@@ -173,12 +173,15 @@ def _profile_recommendation(prof: dict | None, audience: str, at: str) -> dict |
         return _rec("profil", "profil", "info", "Joueur éloigné des profils appris (au-delà du 99e centile)",
                     "Profil de jeu atypique", f"Profil le plus proche : {d['profile']}, indiqué à titre indicatif.",
                     traits + [f"Distance au profil type au {d['distance_percentile']:.0f}e rang centile"], {"profiling", "match_stats"}, at)
-    who = "Votre profil de jeu" if audience == "player" else "Profil de jeu du joueur"
+    group = {"DF": "défenseurs", "MD": "milieux", "FW": "attaquants"}.get(d.get("role") or "", "joueurs du même groupe de postes")
     return _rec("profil", "profil", "info", "Caractéristiques descriptives (style statistique, pas une évaluation)",
-                f"{who} : {d['profile']}",
-                "Caractéristiques du profil à prendre en compte dans les choix tactiques." if audience == "staff"
-                else "Les points forts de votre style de jeu sur les 12 derniers mois.",
-                traits + [f"{d['matches']} matchs, {round(d['minutes'])} minutes analysés"], {"profiling", "match_stats"}, at)
+                f"Profil statistique le plus proche : {d['profile']}",
+                (f"Style statistique proche du profil type « {d['profile']} » appris chez les {group}. "
+                 "Ce nom ne remplace pas le poste enregistré ; tendances ci-dessous : celles du profil type.") if audience == "staff"
+                else (f"Votre style statistique des 12 derniers mois est proche du profil type « {d['profile']} » appris chez les {group}. "
+                      "Ce nom ne remplace pas votre poste ; tendances ci-dessous : celles du profil type."),
+                [f"Profil type : {t[0].lower()}{t[1:]}" for t in traits] + [f"{d['matches']} matchs, {round(d['minutes'])} minutes analysés"],
+                {"profiling", "match_stats"}, at)
 
 
 def ipg_trend(db: Session, player: Player, today: date, visible: frozenset[str] | None) -> list[dict]:

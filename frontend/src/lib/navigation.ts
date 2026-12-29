@@ -67,7 +67,7 @@ export const navigationByRole: Record<UserRole, NavigationSection[]> = {
       items: [
         { label: "Performances", path: "performances", icon: ChartNoAxesCombined },
         { label: "Disponibilité", path: "disponibilite", icon: HeartPulse },
-        { label: "Prédictions IA", path: "predictions", icon: BrainCircuit },
+        { label: "Intelligence artificielle", path: "predictions", icon: BrainCircuit },
         { label: "Alertes", path: "alertes", icon: Bell },
       ],
     },

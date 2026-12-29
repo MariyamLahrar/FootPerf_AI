@@ -232,7 +232,7 @@ export function localDay(value: string): string {
 
 export function SectionCard({ title, icon, subtitle, actions, children, className = "" }: { title: string; icon?: ReactNode; subtitle?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`panel-card ${className}`}>
+    <section className={`panel-card section-card ${className}`}>
       <div className="panel-heading">
         <div>
           <h3>{icon} {title}</h3>

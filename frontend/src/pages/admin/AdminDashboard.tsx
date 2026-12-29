@@ -321,7 +321,7 @@ export function AdminDashboard() {
                 </Panel>
               </div>
               <div className="ai-dashboard-slot">
-                <AiAdminOverviewCard />
+                <AiAdminOverviewCard variant="compact" />
               </div>
             </>
           )}

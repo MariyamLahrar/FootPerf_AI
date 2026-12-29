@@ -215,6 +215,9 @@ def test_admin_status_and_aggregates(api, ai_world):
     assert code == 200 and body["players_analysed"] == 4
     assert body["fatigue_levels"] == {"ecart_marque": 1}
     assert "Nadia" not in json.dumps(body)  # agregats sans liste nominative
+    # profils regroupes par groupe de postes du modele : memes effectifs que la liste a plat
+    grouped = [n for group in body["profile_groups"].values() for n in group.values()]
+    assert sum(grouped) == sum(body["profiles"].values()) and set(body["profile_groups"]) <= {"DF", "MD", "FW"}
     code, status = _get(api, "/api/ai/admin/status", ai_world["h"]["admin"])
     assert code == 200 and status["modules"]["performance"]["artifact"].endswith("performance_footperf.joblib")
 
@@ -239,6 +242,11 @@ def test_recommendations_are_merged_justified_and_not_duplicated(api, ai_world):
     assert not {"fatigue-high", "soreness-high"} & rule_ids  # rappels absorbes, pas de doublon
     assert {"fatigue-high", "soreness-high"} <= set(body["recommendations"]["absorbed_rules"])
     assert body["modules"]["profile"]["status"] == "ok" and recs["profil"]["priority"] == "info"
+    # poste enregistre transmis a cote du profil K-Means ; le nom du profil n'est jamais presente comme le poste
+    prof = body["modules"]["profile"]["data"]
+    assert prof["position"] and prof["role"] in {"DF", "MD", "FW"}
+    assert recs["profil"]["title"].startswith("Profil statistique le plus proche")
+    assert "ne remplace pas" in recs["profil"]["description"]
     assert "fatigue" not in {r["id"] for r in body["recommendations"]["items"] if r["priority"] == "info"}
     assert all("diagnostic" not in r["description"].lower() for r in recs.values())
     assert body["modules"]["performance"]["data"]["prediction"] is not None

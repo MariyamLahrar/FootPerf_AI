@@ -85,6 +85,8 @@ class AIAdminOverview(BaseModel):
     status: AIStatus
     players_analysed: int
     profiles: dict[str, int] = Field(description="Effectif par profil (joueurs avec historique suffisant)")
+    profile_groups: dict[str, dict[str, int]] = Field(default_factory=dict,
+                                                      description="Effectif par profil dans chaque groupe de postes du modele (DF, MD, FW)")
     statuses: dict[str, dict[str, int]] = Field(description="Repartition des statuts par module")
     fatigue_levels: dict[str, int]
     vigilance_levels: dict[str, int]
