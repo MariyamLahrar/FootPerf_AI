@@ -91,3 +91,32 @@ Statuts utilisés : **corrigée**, **partiellement corrigée**, **non reproduite
 - La sécurité des comptes (6.3) a été vérifiée par les tests automatiques, pas par un parcours manuel.
 - Bundle frontend non découpé ; `pip-audit` absent.
 - La conformité au cahier des charges original n'a pas été vérifiée (document absent du dépôt).
+
+## 9. Corrections ciblées après les tests du 30/12/2026
+
+| Anomalie | Cause | Correction | Fichiers | Statut |
+|---|---|---|---|---|
+| Entraîneur : 7 et 30 jours donnaient les mêmes bilan, buts, précision, historique et répartition V-N-D | `staff_analytics.overview` appelait `statistics()` sans bornes de dates et prenait les 5 derniers matchs joués de tout l'historique ; la période personnalisée n'était pas transmise | Statistiques et résultats récents bornés à la période (glissante ou personnalisée) et à la saison, même définition que le tableau de bord Analyste ; `matches_planned` (sans score) distinct de `matches_played`, annulés exclus ; KPI de situation actuelle marqués « Aujourd'hui » ; cumuls de l'historique signalés dans le tableau des joueurs ; la synthèse du Coach Assistant garde explicitement tout l'historique (`whole_history=True`) | `services/staff_analytics.py`, `api/routes/staff_space.py`, `chatbot/tools.py`, `StaffDashboard.tsx`, `StaffRoleDashboards.tsx`, `staffApi.ts` | corrigée |
+| Médical : « Historique des blessures » identique en 7 et 30 jours | Comptage de tous les dossiers, sans période | Dossiers ouverts pendant la période (date de blessure), par jour jusqu'à 31 jours, par mois au-delà ; « Zones concernées » sur la même période ; situation actuelle (dossiers actifs, même anciens) inchangée ; fenêtre fixe de 14 jours signalée ; note de portée en tête du tableau | `StaffRoleDashboards.tsx`, `styles.css` | corrigée |
+| Infobulle « Chronologie de récupération » peu lisible en mode sombre | Fond sombre sur carte sombre, sans bordure ; bande de survol claire | Mode sombre : fond `#1E293B`, bordure contrastée, ombre ; bande de survol atténuée (tous les graphiques) | `components/ui/Chart.tsx` | corrigée |
+| Coach Assistant : texte sur 7 jours, graphique sur 14 jours (Karim Fassi) | Graphique codé sur 14 jours | Graphique sur la période du texte et du tableau ; note sur les fenêtres fixes (ACWR 7/28 j, monotonie 7 j, z-score et module ML 4 sur 28 j) | `chatbot/analyses.py` | corrigée |
+| Coach Assistant : « mes performances, mes points forts et mes axes d'amélioration » → clarification | Points forts et pistes traités comme intentions concurrentes ; deux outils au plus | Intentions complémentaires (IPG, points forts, pistes) combinées, jusqu'à trois outils ; faits exacts sans rédaction du modèle (Qwen confondait score et centile, 43 à 78 s) ; motif de refus identique affiché une fois ; droits inchangés | `chatbot/understanding.py`, `chatbot/assistant.py` | corrigée |
+
+Valeurs relevées dans le navigateur (base de test, 30/12/2026) :
+
+| Vue | 7 jours | 30 jours |
+|---|---|---|
+| Entraîneur, toutes équipes | 2 matchs joués, 1-0-1, 3 buts (3 encaissés), précision 83,1 %, matchs/séances 2/3 | 7 matchs joués, 4-2-1, 15 buts (8 encaissés), 82 %, matchs/séances 9/25 (7 joués, 2 sans score) |
+| Entraîneur, U19 | 1 joué, 0-0-1 | 4 joués, 1-2-1 |
+| Médical, nouveaux dossiers | 1 (29/12) | 2 (05/12 et 29/12) ; 90 jours : 3 |
+
+Disponibilité (23 / 25), indisponibles (2) et blessures en cours (2) restent identiques d'une période à l'autre.
+
+Tests : `test_staff_space`, `test_assistant`, `test_assistant_engine`, `test_ai`, `test_sport_admin` : **98 réussis** ;
+après le dernier changement de l'assistant, `test_assistant` + `test_assistant_engine` : **50 réussis**. 3 nouveaux tests.
+`tsc --noEmit` et `npm run build` sans erreur. Aucun débordement horizontal à 390 px (Entraîneur, Médical).
+Base principale : instantané identique au précédent, intégrité 27 clés étrangères, 0 orpheline.
+
+Limites : la base de démonstration ne contient qu'une saison (2026-2027) ; le filtre saison est vérifié par le test
+automatique, pas dans le navigateur. Le serveur de test déjà lancé sur le port 8001 n'a pas été redémarré :
+il faut le relancer pour voir les corrections backend.

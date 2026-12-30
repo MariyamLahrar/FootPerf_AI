@@ -385,6 +385,12 @@ Vérifications :
 - historique Git : anciens identifiants de `conftest.py` différents des 22 secrets actuels ;
 - base principale : instantanés avant / après identiques, intégrité 27 clés étrangères, 0 orpheline.
 
+### Corrections ciblées du 30/12/2026
+
+Filtres temporels Entraîneur et Médical, infobulle sombre, période du graphique de récupération et questions
+combinées du Coach Assistant : voir `docs/corrections-finales-tests-manuels.md` § 9. Tests ciblés 98 + 50 réussis,
+build sans erreur, base principale inchangée.
+
 ## Journal
 
 - **07/12/2026 — Bloc A** : arborescence créée, venv Python 3.12.7, dépendances backend installées,
