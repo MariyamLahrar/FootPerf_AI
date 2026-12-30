@@ -22,6 +22,22 @@ React + TypeScript + Vite (frontend/)  →  FastAPI (backend/)  →  PostgreSQL 
 
 Python 3.12 · Node.js 24 · PostgreSQL 18 · Ollama avec `qwen2.5:3b` · Git
 
+## Installation depuis un clone (Windows PowerShell)
+
+```powershell
+git clone https://github.com/MariyamLahrar/FootPerf_AI.git
+cd FootPerf_AI
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+Copy-Item backend\.env.example backend\.env      # puis compléter localement (jamais commité)
+Copy-Item frontend\.env.example frontend\.env
+cd frontend; npm install; cd ..
+ollama pull qwen2.5:3b                            # modèle local de l'Assistant
+```
+
+Les modèles ML entraînés et les jeux de données bruts ne sont pas versionnés : voir la section
+IA ci-dessous pour les régénérer.
+
 ## Configuration initiale PostgreSQL (Windows PowerShell)
 
 ```powershell
