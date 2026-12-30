@@ -172,7 +172,22 @@ export const Chart = memo(function Chart({ option, height = 280, exportName, loa
         },
       };
     }
-    return theme === "dark" ? (darken(base) as EChartsOption) : base;
+    if (theme !== "dark") return base;
+    const dark = darken(base) as EChartsOption;
+    // Mode sombre : l'infobulle se detache de la carte (fond plus clair, bordure contrastee) et la bande de survol reste discrete.
+    if (dark.tooltip && !Array.isArray(dark.tooltip)) {
+      const tip = dark.tooltip as Record<string, unknown> & { axisPointer?: Record<string, unknown> };
+      dark.tooltip = {
+        ...tip,
+        backgroundColor: "#1E293B",
+        borderColor: "#64748B",
+        borderWidth: 1,
+        textStyle: { color: "#F8FAFC", fontSize: 12 },
+        extraCssText: "border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.55);",
+        ...(tip.axisPointer?.type === "shadow" ? { axisPointer: { ...tip.axisPointer, shadowStyle: { color: "rgba(148,163,184,0.10)" } } } : {}),
+      } as EChartsOption["tooltip"];
+    }
+    return dark;
   }, [option, theme, exportName]);
 
   if (loading) return <div className="chart-skeleton skeleton" style={{ height }} aria-label="Chargement du graphique" />;

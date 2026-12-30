@@ -1119,13 +1119,17 @@ def player_recovery(db: Session, access: AssistantAccess, player: Player, period
     elif fat:
         facts.append(f"Écart statistique de fatigue indisponible : {fat['message']}")
     chart = None
-    series = [e for e in entries if e.entry_date >= today - timedelta(days=13)]
-    if series:
-        chart = {"type": "line", "title": f"{name} : score de bien-être et fatigue (14 derniers jours)",
-                 "categories": [f"{e.entry_date:%d/%m}" for e in series],
-                 "series": [{"name": "Score de bien-être (sur 25)", "data": [W.wellness_score(e) for e in series]},
-                            {"name": "Fatigue (sur 5)", "data": [e.fatigue for e in series]}]}
-    notes = ["Données déclaratives : un indicateur isolé ne permet aucune conclusion médicale. Aucun diagnostic ni prescription ; "
+    # meme periode que le texte et le tableau (questionnaires de la periode demandee)
+    if in_period:
+        chart = {"type": "line", "title": f"{name} : score de bien-être et fatigue, du {start:%d/%m/%Y} au {period.end:%d/%m/%Y}",
+                 "categories": [f"{e.entry_date:%d/%m}" for e in in_period],
+                 "series": [{"name": "Score de bien-être (sur 25)", "data": [W.wellness_score(e) for e in in_period]},
+                            {"name": "Fatigue (sur 5)", "data": [e.fatigue for e in in_period]}]}
+    notes = ["Moyennes, tableau et graphique : même période (questionnaires du "
+             f"{start:%d/%m/%Y} au {period.end:%d/%m/%Y}). Fenêtres fixes, indépendantes de la période : ACWR (7 jours / 28 jours) "
+             "et monotonie (7 jours) décrivent la charge récente ; le z-score et le module d'écarts de fatigue comparent le dernier "
+             "questionnaire aux 28 jours précédents du joueur.",
+             "Données déclaratives : un indicateur isolé ne permet aucune conclusion médicale. Aucun diagnostic ni prescription ; "
              "toute décision relève du staff médical."]
     return result("player_recovery", "Fatigue et récupération", facts, status="ok" if len(facts) > 2 else "empty", chart=chart, exact_only=True,
                   table={"columns": ["Indicateur", "Moyenne de la période", "Dernière valeur", "Lecture"], "rows": rows} if rows else None,

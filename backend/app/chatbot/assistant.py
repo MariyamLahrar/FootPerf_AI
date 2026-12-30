@@ -228,7 +228,10 @@ def prepare(db: Session, access: AssistantAccess, message: str, history: list[st
             return out
         names = [tool_name]
     results = []
-    for name in names[:2]:
+    # analyse individuelle combinee (IPG, points forts, pistes) : jusqu'a trois outils ; sinon deux
+    limit = 3 if set(names) <= {"ipg", "ipg_period", "strengths", "improve"} else 2
+    names = names[:limit]
+    for name in names:
         if name == "team_performance" and len(args.get("periods") or []) >= 2:  # deux periodes collectives
             results += [_run(db, access, name, players, {**args, "periods": [p]}) for p in args["periods"][:2]]
         else:
@@ -239,7 +242,7 @@ def prepare(db: Session, access: AssistantAccess, message: str, history: list[st
         if asked and res["status"] == "ok":
             res["facts"][0:0] = [definitions.fact(k) for k in asked]
             break
-    out.update(route=route, tool=names[0], tools=names[:2], results=results)
+    out.update(route=route, tool=names[0], tools=names, results=results)
     if all(r["status"] in ("forbidden", "empty") for r in results):
         out["answer"] = structured_answer(results)
     return out
@@ -270,7 +273,8 @@ def structured_answer(results: list[dict]) -> str:
     parts = []
     for res in results:
         if res["status"] == "forbidden":
-            parts.append(res["facts"][0])
+            if res["facts"][0] not in parts:  # meme motif de refus pour plusieurs parties : affiche une fois
+                parts.append(res["facts"][0])
             continue
         parts.append(f"**{res['title']}** (données au {res['as_of']}) :")
         parts += [f"- {f.removeprefix('Point clé : ')}" for f in res["facts"][:12]]
@@ -306,7 +310,10 @@ def respond(db: Session, access: AssistantAccess, message: str, history: list[st
                "timings": {"prepare_ms": prepare_ms, "total_ms": round((time.monotonic() - started) * 1000)}}
         return
     usable = [r for r in results if r["status"] != "forbidden"]
-    if not use_llm or (usable and all(r.get("exact_only") for r in usable)):
+    # analyses combinees (IPG, points forts, pistes ; ou trois analyses) : contexte trop long pour le modele 3B
+    # (lenteur, scores pris pour des centiles lors des tests du 30/12) -> faits exacts
+    combined = len(usable) >= 3 or (len(usable) >= 2 and {r["tool"] for r in usable} <= {"ipg", "ipg_period", "strengths", "improve"})
+    if not use_llm or (usable and all(r.get("exact_only") for r in usable)) or combined:
         yield {**meta, "mode": "structured"}
         yield {"type": "done", "answer": structured_answer(results), "mode": "structured", "guard": None,
                "timings": {"prepare_ms": prepare_ms, "total_ms": round((time.monotonic() - started) * 1000)}}

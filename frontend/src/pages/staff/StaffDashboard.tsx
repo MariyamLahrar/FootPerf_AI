@@ -79,8 +79,10 @@ function DashboardContent() {
   const [customTo, setCustomTo] = useState("");
   const range = periodRange(days, customFrom, customTo);
   const query = useQuery({
-    queryKey: ["staff", "overview", teamId, season, range.overviewDays],
-    queryFn: () => staffApi.overview({ team_id: teamId, season, days: range.overviewDays }),
+    queryKey: ["staff", "overview", teamId, season, range.overviewDays, days === "custom" ? `${range.dateFrom}:${range.dateTo}` : ""],
+    // periode personnalisee : bornes exactes ; sinon fenetre glissante de N jours se terminant aujourd'hui
+    queryFn: () => staffApi.overview({ team_id: teamId, season, days: range.overviewDays,
+      ...(days === "custom" ? { date_from: range.dateFrom, date_to: range.dateTo } : {}) }),
     placeholderData: keepPreviousData,
   });
   const me = context.data;

@@ -397,3 +397,57 @@ def test_admin_accounts_show_staff_sub_role_and_teams(api, staff_world):
     assert api.get("/api/users", headers=h["coach"]).status_code == 403  # gestion des comptes : ADMIN seulement
     # un compte STAFF sans profil n'accede a aucune donnee d'equipe (refus par defaut)
     assert api.get("/api/staff-space/me", headers=h["unlinked"]).status_code == 403
+
+
+def test_overview_statistics_follow_period_team_and_season(api, staff_world):
+    """Tests manuels du 30/12 : bilan, buts, precision et resultats doivent suivre la periode ; la disponibilite reste actuelle."""
+    ids, h = staff_world["ids"], staff_world["h"]
+    now = datetime.now(UTC)
+    with api.session_factory() as db:
+        old = Match(team_id=ids["team_a"], opponent="Ancien FC", kickoff_at=now - timedelta(days=40), season="2026-2027",
+                    status=MatchStatus.PLAYED, goals_for=3, goals_against=0)
+        planned = Match(team_id=ids["team_a"], opponent="Sans score", kickoff_at=now - timedelta(days=1), season="2026-2027",
+                        status=MatchStatus.SCHEDULED)
+        cancelled = Match(team_id=ids["team_a"], opponent="Annule", kickoff_at=now - timedelta(days=1), season="2026-2027",
+                          status=MatchStatus.CANCELLED)
+        other_season = Match(team_id=ids["team_a"], opponent="Saison passee", kickoff_at=now - timedelta(days=4), season="2025-2026",
+                             status=MatchStatus.PLAYED, goals_for=1, goals_against=1)
+        db.add_all([old, planned, cancelled, other_season])
+        db.flush()
+        db.add(MatchPlayerStat(match_id=old.id, player_id=ids["me"], is_starter=True, minutes=90, goals=3, shots=4,
+                               shots_on_target=3, passes_attempted=50, passes_completed=45))
+        db.commit()
+
+    def get(**params):
+        response = api.get("/api/staff-space/overview", params={"season": "2026-2027", **params}, headers=h["coach"])
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    week, two_months = get(days=7), get(days=60)
+    assert week["performance"]["team"]["played"] == 1 and week["performance"]["team"]["goals_for"] == 2
+    assert two_months["performance"]["team"]["played"] == 2 and two_months["performance"]["team"]["goals_for"] == 5
+    assert "Ancien FC" not in {r["opponent"] for r in week["recent_results"]}
+    assert "Ancien FC" in {r["opponent"] for r in two_months["recent_results"]}
+    assert "Saison passee" not in {r["opponent"] for r in two_months["recent_results"]}  # filtre saison conserve
+    # joues + planifies = matchs de la periode, annules exclus
+    k = week["kpis"]
+    assert k["matches"] == k["matches_played"] + k["matches_planned"] and k["matches_planned"] == 1
+    # situation actuelle : identique quelle que soit la periode
+    for key in ("players", "available", "limited", "unavailable"):
+        assert week["kpis"][key] == two_months["kpis"][key]
+    assert week["period"]["days"] == 7 and not week["period"]["custom"]
+    # periode personnalisee : bornes exactes
+    start, end = (date.today() - timedelta(days=45)).isoformat(), (date.today() - timedelta(days=35)).isoformat()
+    custom = get(date_from=start, date_to=end)
+    assert custom["period"]["custom"] and custom["performance"]["team"]["played"] == 1
+    assert [r["opponent"] for r in custom["recent_results"]] == ["Ancien FC"]
+    # periode sans donnees : aucun match, aucune valeur inventee
+    empty = get(date_from=(date.today() - timedelta(days=200)).isoformat(), date_to=(date.today() - timedelta(days=190)).isoformat())
+    assert empty["performance"]["team"]["played"] == 0 and empty["recent_results"] == []
+    assert empty["performance"]["team"]["pass_accuracy"] is None
+    # filtre equipe
+    team_b = get(days=7, team_id=ids["team_b"])
+    assert [r["opponent"] for r in team_b["recent_results"]] == ["Autre"] and team_b["performance"]["team"]["played"] == 0
+    # periode invalide refusee
+    assert api.get("/api/staff-space/overview", params={"date_from": start}, headers=h["coach"]).status_code == 422
+    assert api.get("/api/staff-space/overview", params={"date_from": end, "date_to": start}, headers=h["coach"]).status_code == 422

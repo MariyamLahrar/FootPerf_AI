@@ -611,7 +611,7 @@ def attention(db: Session, access: AssistantAccess, **_: Any) -> dict:
 
 
 def team_summary(db: Session, access: AssistantAccess, **_: Any) -> dict:
-    data = staff_analytics.overview(db, access.staff)
+    data = staff_analytics.overview(db, access.staff, whole_history=True)
     k = data["kpis"]
     facts = [f"Équipes affectées : {k['teams']}, joueurs : {k['players']}",
              f"Disponibilité : {k.get('available', 0)} disponible(s), {k.get('limited', 0)} limité(s), {k.get('unavailable', 0)} indisponible(s)",

@@ -611,7 +611,9 @@ export interface AuditEntry {
 
 export interface OverviewData {
   filters: { team_id: string | null; season: string | null; days: number };
-  kpis: { teams: number; players: number; available: number; limited: number; unavailable: number; matches: number; matches_played: number; trainings: number; season_matches: number };
+  kpis: { teams: number; players: number; available: number; limited: number; unavailable: number; matches: number; matches_played: number; matches_planned?: number; trainings: number; season_matches: number };
+  /** Periode des statistiques historiques (bornes inclusives) ; la disponibilite reste celle du jour. */
+  period?: { date_from: string; date_to: string; days: number; custom: boolean };
   next_match: StaffEvent | null;
   next_training: StaffEvent | null;
   upcoming: StaffEvent[];

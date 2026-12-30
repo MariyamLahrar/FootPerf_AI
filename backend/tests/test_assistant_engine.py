@@ -4,7 +4,7 @@ analyses deterministes et permissions par role.
 Les tests unitaires n'utilisent aucune base ; les tests d'API utilisent la fixture ``ai_world`` (schema isole
 de footperf_ai_test) et ``use_llm=False`` : ils verifient les donnees, pas la redaction du modele.
 """
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 from app.chatbot import periods as P
@@ -288,3 +288,36 @@ def test_guard_rejects_unrequested_medical_allusions_seen_in_campaign():
            "ses performances.")
     assert guard.check(bad, src)["forbidden"]
     assert guard.check("Travail de passe sous pression, centile 62.", src)["ok"]
+
+
+def test_combined_player_analysis_is_answered_without_clarification(api, ai_world):
+    """Tests manuels du 30/12 : performances + points forts + axes d'amelioration -> reponse combinee, droits inchanges."""
+    q = U.understand("Analyse mes performances sur les trois derniers mois et donne-moi mes points forts et mes axes d'amélioration",
+                     "player", candidates=[], today=TODAY)
+    assert q.kind == "tool" and q.tools == ["ipg_period", "strengths", "improve"]
+    assert U.understand("Quels sont mes points forts et mes axes d'amélioration ?", "player", candidates=[], today=TODAY).tools == ["strengths", "improve"]
+    assert U.understand("Quels sont mes points forts ?", "player", candidates=[], today=TODAY).tools == ["strengths"]
+    # staff sans joueur cite : toujours une demande de precision, jamais une reponse collective implicite
+    assert ask("Quels sont les points forts et les axes d'amélioration ?").kind == "need_player"
+    body = chat(api, ai_world, "player", "Quels sont mes points forts et mes axes d'amélioration ?")
+    assert [r["tool"] for r in body["results"]] == ["strengths", "improve"] and all(r["status"] == "ok" for r in body["results"])
+    # combinaison : faits exacts, sans appel au modele (le 3B confondait scores et centiles, 43 a 78 s)
+    body = chat(api, ai_world, "player", "Quels sont mes points forts et mes axes d'amélioration ?", use_llm=True)
+    assert body["mode"] == "structured"
+    # profil sans acces aux performances : chaque partie refusee, motif affiche une seule fois
+    body = chat(api, ai_world, "medical", "Quels sont les points forts et les axes d'amélioration de Nadia Joueuse ?")
+    assert {r["status"] for r in body["results"]} == {"forbidden"}
+    assert body["answer"].count("ne sont pas accessibles à votre profil") == 1
+
+
+def test_recovery_text_table_and_chart_share_the_requested_period(api, ai_world):
+    for question, start in (("Analyse la fatigue et la récupération de Nadia Joueuse", date.today() - timedelta(days=6)),
+                            ("Analyse la fatigue et la récupération de Nadia Joueuse sur les 30 derniers jours", date.today() - timedelta(days=29))):
+        body = chat(api, ai_world, "medical", question)
+        res = body["results"][0]
+        assert res["tool"] == "player_recovery" and f"du {start:%d/%m/%Y}" in body["answer"]
+        if res["chart"]:
+            assert f"du {start:%d/%m/%Y}" in res["chart"]["title"]
+            allowed = {f"{start + timedelta(days=i):%d/%m}" for i in range((date.today() - start).days + 1)}
+            assert set(res["chart"]["categories"]) <= allowed
+        assert any("Fenêtres fixes" in n for n in res["notes"])  # ACWR, monotonie, z-score : fonction expliquee

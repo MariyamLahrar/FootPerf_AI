@@ -471,10 +471,19 @@ def alerts(db, ctx: StaffContext, team_id: UUID | None = None) -> dict:
 
 
 # ======================================================================= tableau de bord
-def overview(db, ctx: StaffContext, team_id: UUID | None = None, season: str | None = None, days: int = 30) -> dict:
+def overview(db, ctx: StaffContext, team_id: UUID | None = None, season: str | None = None, days: int = 30,
+             date_from: date | None = None, date_to: date | None = None, whole_history: bool = False) -> dict:
+    """Tableau de bord STAFF. Deux familles d'indicateurs :
+    - situation actuelle (effectif disponible, absences en cours, prochaines echeances) : toujours a la date du jour ;
+    - statistiques historiques (bilan, buts, precision, resultats, graphiques) : periode selectionnee
+      (fenetre glissante de ``days`` jours se terminant aujourd'hui, ou bornes ``date_from`` / ``date_to``) et saison.
+    ``whole_history`` : bilan et resultats sur tout l'historique filtre par saison (synthese du Coach Assistant)."""
     team_ids = ctx.teams_filter(team_id)
     today = date.today()
-    start = today - timedelta(days=days - 1)
+    if date_from and date_to:
+        start, end = date_from, date_to
+    else:
+        start, end = today - timedelta(days=days - 1), today
     roster = team_players(db, team_ids)
     avail = availability_map(db, [p.id for p in roster])
     matches = team_matches(db, team_ids, season=season)
@@ -483,16 +492,20 @@ def overview(db, ctx: StaffContext, team_id: UUID | None = None, season: str | N
     next_match = next((m for m in matches if m.status == MatchStatus.SCHEDULED and m.kickoff_at >= moment), None)
     next_session = next((s for s in sessions if s.status == TrainingStatus.PLANNED and s.starts_at >= moment), None)
     played = [m for m in matches if m.status == MatchStatus.PLAYED]
-    period_matches = [m for m in matches if start <= m.kickoff_at.date() <= today]
-    period_sessions = [s for s in sessions if start <= s.starts_at.date() <= today and s.status != TrainingStatus.CANCELLED]
+    period_matches = [m for m in matches if start <= m.kickoff_at.date() <= end and m.status != MatchStatus.CANCELLED]
+    period_played = [m for m in played if start <= m.kickoff_at.date() <= end]
+    period_sessions = [s for s in sessions if start <= s.starts_at.date() <= end and s.status != TrainingStatus.CANCELLED]
     data: dict = {
         "filters": {"team_id": team_id, "season": season, "days": days},
+        "period": {"date_from": start, "date_to": end, "days": (end - start).days + 1, "custom": bool(date_from and date_to)},
         "kpis": {
             "teams": len(team_ids),
             "players": len(roster),
             **availability_counts(avail.values()),
             "matches": len(period_matches),
-            "matches_played": len([m for m in period_matches if m.status == MatchStatus.PLAYED]),
+            "matches_played": len(period_played),
+            # planifies sur la periode mais sans score saisi (a venir, reportes ou non renseignes) ; annules exclus
+            "matches_planned": len([m for m in period_matches if m.status in (MatchStatus.SCHEDULED, MatchStatus.POSTPONED)]),
             "trainings": len(period_sessions),
             "season_matches": len(matches),
         },
@@ -505,12 +518,15 @@ def overview(db, ctx: StaffContext, team_id: UUID | None = None, season: str | N
         "unavailable": [{"player_id": p.id, "name": full_name(p), "team_name": p.team.name if p.team else None, **avail[p.id]}
                         for p in roster if avail[p.id]["status"] != "available"],
         "recent_results": [{"match_id": m.id, "date": m.kickoff_at, "opponent": m.opponent, "team_name": m.team.name,
-                            "goals_for": m.goals_for, "goals_against": m.goals_against, "result": match_result(m)} for m in played[-5:]],
+                            "goals_for": m.goals_for, "goals_against": m.goals_against, "result": match_result(m)}
+                           for m in (played if whole_history else period_played)[-5:]],
         "activities": _activities(db, team_ids, roster, matches, sessions),
         "sections": ["kpis", "availability", "calendar"],
     }
     if ctx.can(Capability.VIEW_PERFORMANCE):
-        stats = statistics(db, ctx, team_id=team_id, season=season)
+        # meme definition que le tableau de bord Analyste : matchs joues avec statistiques saisies sur la periode
+        stats = (statistics(db, ctx, team_id=team_id, season=season) if whole_history
+                 else statistics(db, ctx, team_id=team_id, season=season, date_from=start, date_to=end))
         data["performance"] = {"team": stats["team"], "matches": stats["matches"][-10:]}
         data["sections"].append("performance")
     if ctx.can(Capability.VIEW_LOAD):

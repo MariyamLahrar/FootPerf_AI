@@ -112,6 +112,9 @@ TEAM_EQUIVALENT = {"player_stats": "team_stats", "period_stats": "team_performan
                    "wellbeing": "wellbeing", "training": "training"}
 PLAYER_TOOLS = {"ipg", "dimension", "player_stats", "period_stats", "match_log", "best_match", "compare_matches", "compare_periods",
                 "strengths", "offense_defense", "improve", "ipg_period", "load_evolution", "prepare_match", "ai_results", "recommendations"}
+# Analyse individuelle complementaire (« mes performances, mes points forts et mes axes d'amelioration ») :
+# memes donnees et memes droits que chaque outil pris seul ; aucun droit supplementaire.
+COMPLEMENTARY = ("ipg", "strengths", "improve")
 COMBINABLE = {"ipg", "training", "wellbeing", "matches", "recommendations", "ai_results", "player_stats", "availability", "gps", "attention"}
 RANK_CRITERIA = [("pass_improvement", r"precision.*(amelior|progress)|(amelior|progress).*precision"),
                  ("progression", r"progress"), ("decline", r"baisse|recul|declin|chute"), ("regularity", r"regulier|regularit|constan"),
@@ -355,12 +358,24 @@ def second_tool(n: str, scores: dict[str, int], first: str) -> str | None:
     return None
 
 
+def complementary_tools(n: str, scores: dict[str, int], first: str, has_player: bool, periods: list) -> list[str] | None:
+    """Question combinee sur l'analyse d'un joueur (IPG / performances, points forts, pistes de progression) :
+    outils dans l'ordre de lecture, la periode etant appliquee par la variante periodique de l'IPG."""
+    present = [t for t in COMPLEMENTARY if scores.get(t, 0) >= 3]
+    base = {"ipg_period": "ipg"}.get(first, first)
+    if len(present) < 2 or base not in present or not re.search(r"\bet\b|,", n):
+        return None
+    return [period_variant(t, has_player, periods) for t in present]
+
+
 def ambiguous(scores: dict[str, int], role: str) -> str | None:
     """Deux intentions de meme score, non combinables et sans lien : on demande laquelle."""
     ranked = _best(scores)
     if len(ranked) < 2 or ranked[0][1] != ranked[1][1] or ranked[0][1] < 3:
         return None
     a, b = ranked[0][0], ranked[1][0]
+    if {a, b} <= set(COMPLEMENTARY):
+        return None  # intentions complementaires : reponse combinee (voir ``complementary_tools``)
     if {a, b} & {"compare", "matches", "player_stats", "dimension"} or (a in COMBINABLE and b in COMBINABLE):
         return None
     if a in LABELS and b in LABELS:
@@ -503,6 +518,10 @@ def understand(message: str, role: str, *, candidates: list[Player], others: lis
     if tool == "compare" and role == "staff" and len(s.players) < 2:
         return Query("need_player", tools=["compare"], players=s.players, slots=s, scores=scores)
     q.tools, q.players, q.args = [tool], s.players, _with_slots(tool, args, s)
+    combined = complementary_tools(n, scores, tool, bool(s.players) or role == "player", s.periods)
+    if combined and not (role == "staff" and not s.players):
+        q.tools = combined
+        return q
     extra_tool = second_tool(n, scores, tool)
     if extra_tool and role == "staff" and s.players and extra_tool in ("wellbeing", "fatigue_signals"):
         extra_tool = "player_recovery"

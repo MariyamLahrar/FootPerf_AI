@@ -36,8 +36,13 @@ def me(ctx: Staff, db: DbSession) -> dict:
 
 
 @router.get("/overview", summary="Tableau de bord STAFF (selon le profil)")
-def overview(ctx: Staff, db: DbSession, team_id: UUID | None = None, season: str | None = None, days: Days = 30) -> dict:
-    return staff_analytics.overview(db, ctx, team_id, season, days)
+def overview(ctx: Staff, db: DbSession, team_id: UUID | None = None, season: str | None = None, days: Days = 30,
+             date_from: date | None = None, date_to: date | None = None) -> dict:
+    """``date_from`` / ``date_to`` (inclusives, ensemble) remplacent la fenetre glissante ``days`` pour les statistiques
+    historiques ; la disponibilite et les absences restent celles d'aujourd'hui."""
+    if (date_from is None) != (date_to is None) or (date_from and date_to and date_to < date_from):
+        raise AppError(422, "invalid_period", "Période invalide : indiquer date_from et date_to, avec date_to postérieure ou égale.")
+    return staff_analytics.overview(db, ctx, team_id, season, days, date_from, date_to)
 
 
 @router.get("/assistant", summary="Perimetre du futur Coach Assistant (aucune reponse IA)")

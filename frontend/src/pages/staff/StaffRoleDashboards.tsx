@@ -146,16 +146,20 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
   ];
 
   const metricLabels = { pass_accuracy: "Précision des passes (%)", duel_success: "Duels gagnés (%)", shots: "Tirs", xg: "xG" } as const;
+  // Statistiques historiques : periode selectionnee (et saison) ; situation actuelle : aujourd'hui.
+  const period = data.period ? (data.period.custom ? `du ${formatDate(data.period.date_from)} au ${formatDate(data.period.date_to)}` : `${data.period.days} derniers jours`) : periodText(filters);
+  const scope = `${period}${filters.season ? ` · saison ${filters.season}` : ""}`;
+  const planned = data.kpis.matches_planned ?? 0;
 
   return (
     <div className="dash">
       <div className="kpi-grid kpi-grid-6">
-        <KpiCard label="Effectif disponible" value={data.kpis.available} unit={` / ${data.kpis.players}`} icon={UserCheck} tone="green" footnote={data.kpis.limited ? `${data.kpis.limited} en reprise` : "Aucun joueur en reprise"} to="/staff/disponibilite" hint="Joueurs sans absence en cours sur vos équipes affectées. Le motif médical n’est jamais détaillé." />
-        <KpiCard label="Indisponibles" value={data.kpis.unavailable} icon={UserX} tone="red" footnote="Absences en cours" to="/staff/disponibilite" />
-        <KpiCard label="Bilan V-N-D" value={record ? `${record.wins}-${record.draws}-${record.losses}` : null} icon={Trophy} tone="amber" footnote={record ? `${record.played} match(s) joué(s)` : undefined} hint="Victoires, nuls et défaites sur la période et la saison filtrées." />
-        <KpiCard label="Buts marqués" value={record?.goals_for ?? null} icon={Goal} tone="blue" footnote={record ? `${record.goals_against} encaissé(s) · diff. ${record.goals_for - record.goals_against >= 0 ? "+" : ""}${record.goals_for - record.goals_against}` : undefined} trend={series.map((m) => m.goals_for)} />
-        <KpiCard label="Précision des passes" value={record?.pass_accuracy ?? null} unit=" %" icon={Footprints} tone="violet" footnote="Moyenne collective" trend={series.map((m) => m.pass_accuracy)} to={ctx.hasModule("statistics") ? "/staff/statistiques" : undefined} />
-        <KpiCard label="Matchs / séances" value={`${data.kpis.matches} / ${data.kpis.trainings}`} icon={CalendarDays} tone="slate" footnote={`Période · ${data.kpis.season_matches} matchs sur la saison`} to="/staff/calendrier" />
+        <KpiCard label="Effectif disponible" value={data.kpis.available} unit={` / ${data.kpis.players}`} icon={UserCheck} tone="green" footnote={`Aujourd’hui · ${data.kpis.limited ? `${data.kpis.limited} en reprise` : "aucun joueur en reprise"}`} to="/staff/disponibilite" hint="Situation actuelle (indépendante de la période) : joueurs sans absence en cours sur vos équipes affectées. Le motif médical n’est jamais détaillé." />
+        <KpiCard label="Indisponibles" value={data.kpis.unavailable} icon={UserX} tone="red" footnote="Aujourd’hui · absences en cours" to="/staff/disponibilite" hint="Situation actuelle, indépendante de la période sélectionnée." />
+        <KpiCard label="Bilan V-N-D" value={record && record.played ? `${record.wins}-${record.draws}-${record.losses}` : null} icon={Trophy} tone="amber" footnote={record ? `${record.played} match(s) joué(s) · ${scope}` : undefined} hint="Matchs joués avec statistiques saisies sur la période et la saison filtrées (même définition que le tableau de bord Analyste)." />
+        <KpiCard label="Buts marqués" value={record && record.played ? record.goals_for : null} icon={Goal} tone="blue" footnote={record && record.played ? `${record.goals_against} encaissé(s) · diff. ${record.goals_for - record.goals_against >= 0 ? "+" : ""}${record.goals_for - record.goals_against} · ${period}` : `Aucun match joué · ${period}`} trend={series.map((m) => m.goals_for)} hint="Buts marqués et encaissés lors des matchs joués sur la période." />
+        <KpiCard label="Précision des passes" value={record?.pass_accuracy != null ? record.pass_accuracy.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : null} unit=" %" icon={Footprints} tone="violet" footnote={`Moyenne des matchs · ${period}`} trend={series.map((m) => m.pass_accuracy)} to={ctx.hasModule("statistics") ? "/staff/statistiques" : undefined} />
+        <KpiCard label="Matchs / séances" value={`${data.kpis.matches} / ${data.kpis.trainings}`} icon={CalendarDays} tone="slate" footnote={`${data.kpis.matches_played} joué(s) · ${planned} planifié(s) sans score · ${period}`} to="/staff/calendrier" hint={`Matchs au calendrier sur la période (annulés exclus) : joués avec score saisi ou planifiés sans score. Séances non annulées. ${data.kpis.season_matches} match(s) au total${filters.season ? ` sur la saison ${filters.season}` : ""}.`} />
       </div>
 
       <QuickActions items={actions} label="Raccourcis de l’entraîneur" />
@@ -189,7 +193,7 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
           span={7}
           icon={Trophy}
           title="Historique des résultats"
-          subtitle={record ? `${record.wins} V · ${record.draws} N · ${record.losses} D — buts ${record.goals_for}-${record.goals_against}` : "Résultats de vos équipes"}
+          subtitle={record && record.played ? `${scope} · ${record.wins} V · ${record.draws} N · ${record.losses} D — buts ${record.goals_for}-${record.goals_against}` : `${scope} · aucun match joué`}
           className="chart-card"
           actions={<FormStrip results={results.slice(-5).map((r) => ({ result: r.result, title: `${r.goals_for}-${r.goals_against} vs ${r.opponent}` }))} />}
         >
@@ -197,7 +201,7 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
             height={260}
             exportName="resultats-equipe"
             empty={!series.length}
-            emptyLabel="Aucun match joué sur la période."
+            emptyLabel="Aucun match joué sur la période sélectionnée."
             option={{
               tooltip: { trigger: "axis", ...tooltipStyle },
               legend: { bottom: 0, icon: "roundRect", itemWidth: 10, itemHeight: 6, textStyle: { color: "#64748B", fontSize: 11 } },
@@ -229,13 +233,13 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
           )}
         </Panel>
 
-        <Panel span={4} icon={Medal} title="Victoires, nuls, défaites" subtitle="Répartition des résultats" className="chart-card">
-          <DonutChart height={220} centerLabel="matchs" colors={["#10B981", "#F59E0B", "#EF4444"]} items={record ? [{ label: "Victoires", value: record.wins }, { label: "Nuls", value: record.draws }, { label: "Défaites", value: record.losses }] : []} emptyLabel="Aucun match joué." />
+        <Panel span={4} icon={Medal} title="Victoires, nuls, défaites" subtitle={`Matchs joués · ${scope}`} className="chart-card">
+          <DonutChart height={220} centerLabel="matchs" colors={["#10B981", "#F59E0B", "#EF4444"]} items={record && record.played ? [{ label: "Victoires", value: record.wins }, { label: "Nuls", value: record.draws }, { label: "Défaites", value: record.losses }] : []} emptyLabel="Aucun match joué sur la période sélectionnée." />
         </Panel>
         <Panel span={4} icon={Users} title="Répartition par poste" subtitle="Effectif de vos équipes" className="chart-card">
           <DonutChart height={220} centerLabel="joueurs" colors={["#10B981", "#0F172A", "#3B82F6", "#F59E0B"]} items={Object.entries(data.positions).map(([label, value]) => ({ label, value }))} emptyLabel="Aucun joueur dans vos équipes." />
         </Panel>
-        <Panel span={4} icon={HeartPulse} title="Joueurs indisponibles" subtitle="Statuts partageables (aucun détail médical)" actions={<PanelLink to="/staff/disponibilite">Voir</PanelLink>}>
+        <Panel span={4} icon={HeartPulse} title="Joueurs indisponibles" subtitle="Aujourd’hui · statuts partageables (aucun détail médical)" actions={<PanelLink to="/staff/disponibilite">Voir</PanelLink>}>
           {data.unavailable.length === 0 ? (
             <EmptyState compact title="Effectif complet" description="Aucun joueur indisponible ou en reprise." />
           ) : (
@@ -256,7 +260,7 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
           span={8}
           icon={UserCheck}
           title="Joueurs de l’effectif"
-          subtitle={players.data ? `${players.data.summary.available} disponible(s) · ${players.data.summary.limited} en reprise · ${players.data.summary.unavailable} indisponible(s)` : "Disponibilité et temps de jeu"}
+          subtitle={players.data ? `Aujourd’hui : ${players.data.summary.available} disponible(s) · ${players.data.summary.limited} en reprise · ${players.data.summary.unavailable} indisponible(s) — matchs, minutes, B / PD : cumul de tout l’historique` : "Disponibilité et temps de jeu"}
           actions={
             <Segmented label="Filtrer par disponibilité" value={availability} onChange={setAvailability} options={[{ value: "all", label: "Tous" }, { value: "available", label: "Disponibles" }, { value: "out", label: "Indisponibles" }]} />
           }
@@ -312,7 +316,7 @@ export function CoachDashboard({ data, filters }: { data: OverviewData; filters:
             span={12}
             icon={Activity}
             title="Évolution des performances collectives"
-            subtitle="Indicateur collectif match par match (données saisies)"
+            subtitle={`Indicateur collectif match par match · ${scope} (10 derniers matchs de la période)`}
             className="chart-card"
             actions={<Segmented label="Indicateur collectif" value={metric} onChange={setMetric} options={(Object.keys(metricLabels) as (keyof typeof metricLabels)[]).map((k) => ({ value: k, label: metricLabels[k].replace(" (%)", "") }))} />}
           >
@@ -806,16 +810,30 @@ export function MedicalDashboard({ data, filters }: { data: OverviewData; filter
   const stale = active.filter((i) => i.overdue || now - new Date(i.updated_at).getTime() > 7 * DAY_MS);
   const counts = availability.data?.counts ?? { available: data.kpis.available, limited: data.kpis.limited, unavailable: data.kpis.unavailable };
 
-  const byMonth = useMemo(() => {
+  // Statistiques historiques : dossiers OUVERTS pendant la periode selectionnee (date de blessure), quel que soit leur statut.
+  // La situation actuelle (dossiers en cours, retours prevus) ne depend pas de la periode : une blessure ancienne peut rester active.
+  const period = periodText(filters);
+  const opened = useMemo(() => items.filter((i) => i.injury_date.slice(0, 10) >= filters.dateFrom && i.injury_date.slice(0, 10) <= filters.dateTo), [items, filters.dateFrom, filters.dateTo]);
+  const spanDays = Math.round((new Date(`${filters.dateTo}T00:00:00`).getTime() - new Date(`${filters.dateFrom}T00:00:00`).getTime()) / DAY_MS) + 1;
+  const daily = spanDays <= 31;
+  const history = useMemo(() => {
     const map = new Map<string, number>();
-    items.forEach((i) => map.set(i.injury_date.slice(0, 7), (map.get(i.injury_date.slice(0, 7)) ?? 0) + 1));
+    if (daily) {
+      // un point par jour de la periode (zeros explicites : chaque jour est couvert par les dossiers enregistres)
+      for (let t = new Date(`${filters.dateFrom}T00:00:00`); t <= new Date(`${filters.dateTo}T00:00:00`); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) {
+        map.set(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`, 0);
+      }
+      opened.forEach((i) => map.set(i.injury_date.slice(0, 10), (map.get(i.injury_date.slice(0, 10)) ?? 0) + 1));
+      return [...map.entries()].map(([k, v]) => ({ label: frDay(k).slice(0, 5), value: v }));
+    }
+    opened.forEach((i) => map.set(i.injury_date.slice(0, 7), (map.get(i.injury_date.slice(0, 7)) ?? 0) + 1));
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ({ label: MONTH_FMT.format(new Date(`${k}-01T00:00:00`)), value: v }));
-  }, [items]);
+  }, [opened, daily, filters.dateFrom, filters.dateTo]);
   const byArea = useMemo(() => {
     const map = new Map<string, number>();
-    items.forEach((i) => map.set(i.body_area, (map.get(i.body_area) ?? 0) + 1));
+    opened.forEach((i) => map.set(i.body_area, (map.get(i.body_area) ?? 0) + 1));
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
-  }, [items]);
+  }, [opened]);
 
   // Chronologie : barre empilee [debut -> aujourd'hui] + [aujourd'hui -> retour prevu].
   const timeline = useMemo(() => {
@@ -844,13 +862,17 @@ export function MedicalDashboard({ data, filters }: { data: OverviewData; filter
 
   return (
     <div className="dash">
+      <p className="dash-note dash-scope-note">
+        <CalendarClock size={13} /> Indicateurs ci-dessous : <strong>situation médicale actuelle</strong> (aujourd’hui), indépendante de la période.
+        Les retours prévus utilisent une fenêtre fixe de 14 jours. L’historique des blessures et les zones concernées suivent la période sélectionnée ({period}).
+      </p>
       <div className="kpi-grid kpi-grid-4">
         <KpiCard label="Joueurs disponibles" value={counts.available} icon={UserCheck} tone="green" footnote={`sur ${counts.available + counts.limited + counts.unavailable} joueur(s) suivi(s)`} to="/staff/disponibilite" />
         <KpiCard label="Indisponibles" value={counts.unavailable} icon={UserX} tone="red" footnote="Tous motifs" to="/staff/disponibilite" />
         <KpiCard label="En reprise" value={counts.limited} icon={Activity} tone="amber" footnote="Retour progressif" />
         <KpiCard label="Blessures en cours" value={injuries.data ? injuries.data.summary.active : null} icon={Stethoscope} tone="red" footnote={injuries.data ? `${injuries.data.summary.injured} blessé(s) · ${injuries.data.summary.rehab} en réathlétisation` : undefined} to="/staff/blessures" />
         <KpiCard label="Retour à l’entraînement" value={injuries.data ? injuries.data.summary.returning : null} icon={Dumbbell} tone="blue" footnote="Étape saisie par le staff médical" />
-        <KpiCard label="Retours prévus (14 j)" value={injuries.data ? returns14.length : null} icon={CalendarClock} tone="green" footnote={upcomingReturns[0] ? `Prochain : ${formatDate(upcomingReturns[0].expected_return_date as string)}` : "Aucune date prévue"} hint="Dates de retour prévisionnelles saisies dans les dossiers. Aucune prévision automatique." />
+        <KpiCard label="Retours prévus (14 j)" value={injuries.data ? returns14.length : null} icon={CalendarClock} tone="green" footnote={returns14[0] ? `Fenêtre fixe · prochain : ${formatDate(returns14[0].expected_return_date as string)}` : "Fenêtre fixe · aucune date dans les 14 j"} hint="Fenêtre fixe des 14 prochains jours, indépendante de la période sélectionnée. Dates prévisionnelles saisies dans les dossiers ; les dates dépassées sont comptées dans « Dossiers à suivre ». Aucune prévision automatique." />
         <KpiCard label="Dossiers à suivre" value={injuries.data ? stale.length : null} icon={Hourglass} tone="amber" footnote="Retour dépassé ou sans mise à jour depuis 7 j" />
         <KpiCard label="Jours d’absence cumulés" value={injuries.data ? injuries.data.summary.days_out_total : null} unit=" j" icon={BatteryLow} tone="slate" footnote="Dossiers en cours" />
       </div>
@@ -948,11 +970,11 @@ export function MedicalDashboard({ data, filters }: { data: OverviewData; filter
           )}
         </Panel>
 
-        <Panel span={7} icon={BarChart3} title="Historique des blessures" subtitle="Nombre de dossiers ouverts par mois (tous statuts)" className="chart-card">
-          <BarChart height={230} integer loading={injuries.isLoading} categories={byMonth.map((m) => m.label)} series={[{ name: "Blessures", data: byMonth.map((m) => m.value), color: "#EF4444" }]} emptyLabel="Aucun dossier enregistré." />
+        <Panel span={7} icon={BarChart3} title="Historique des blessures" subtitle={`${period} · ${opened.length} nouveau(x) dossier(s) ouvert(s), par ${daily ? "jour" : "mois"} de blessure (tous statuts actuels)`} className="chart-card">
+          <BarChart height={230} integer loading={injuries.isLoading} categories={opened.length ? history.map((m) => m.label) : []} series={[{ name: "Nouvelles blessures", data: opened.length ? history.map((m) => m.value) : [], color: "#EF4444" }]} emptyLabel={`Aucune nouvelle blessure enregistrée sur la période (${period}).`} />
         </Panel>
-        <Panel span={5} icon={Activity} title="Zones concernées" subtitle="Tous dossiers (données confidentielles, accès tracé)" className="chart-card">
-          <BarChart height={230} horizontal integer loading={injuries.isLoading} categories={byArea.map(([k]) => k)} series={[{ name: "Dossiers", data: byArea.map(([, v]) => v), color: "#F59E0B" }]} emptyLabel="Aucun dossier enregistré." />
+        <Panel span={5} icon={Activity} title="Zones concernées" subtitle={`Dossiers ouverts sur la période · ${period} (confidentiel, accès tracé)`} className="chart-card">
+          <BarChart height={230} horizontal integer loading={injuries.isLoading} categories={byArea.map(([k]) => k)} series={[{ name: "Dossiers", data: byArea.map(([, v]) => v), color: "#F59E0B" }]} emptyLabel={`Aucun dossier ouvert sur la période (${period}).`} />
         </Panel>
       </div>
       <p className="dash-note medical-disclaimer">
